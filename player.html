@@ -68,6 +68,14 @@
       th, td { padding: 6px 6px; font-size: 12.5px; }
     }
     @media print { .topbar { display: none; } body { background: #fff; } }
+
+    /* Easier to follow across and down (David, Nov 2026): MacEwan maroon
+       on every other row, MacEwan gold tint on every other column, and a highlight on the row under the finger/mouse. */
+    tbody tr:nth-child(even) td { background-color: #2a1a2a; }
+    tbody tr:nth-child(odd) td.sticky { background-color: var(--card); }
+    tbody tr:nth-child(even) td.sticky { background-color: #2a1a2a; }
+    tbody td:nth-child(even) { background-image: linear-gradient(rgba(209,173,125,0.08), rgba(209,173,125,0.08)); }
+    tbody tr:hover td, tbody tr:hover td.sticky { background-color: #3d3530; }
   </style>
 </head>
 <body>

@@ -54,6 +54,16 @@
     td .nm:hover { color: var(--gold); text-decoration: underline; }
     td .tm { color: var(--mute); font-size: 12px; margin-left: 4px; }
     td.rk { color: var(--mute); width: 30px; text-align: left; }
+
+    /* Easier to follow across and down (David, Nov 2026): MacEwan maroon
+       on every other row, MacEwan gold tint on every other column, and a highlight on the row under the finger/mouse. */
+    tbody tr:nth-child(even) td { background-color: #2a1a2a; }
+    tbody tr:nth-child(odd) td.sticky { background-color: var(--card); }
+    tbody tr:nth-child(even) td.sticky { background-color: #2a1a2a; }
+    tbody td:nth-child(even) { background-image: linear-gradient(rgba(209,173,125,0.08), rgba(209,173,125,0.08)); }
+    tbody tr:hover td, tbody tr:hover td.sticky { background-color: #3d3530; }
+    tbody tr.mac td { background-color: #4f1430; }
+    tbody tr.mac td.sticky { background-color: #4f1430; }
     .note { font-size: 12.5px; color: var(--mute); margin: 8px 16px 12px; }
     .more { display: block; margin: 8px auto 12px; }
     .empty { color: var(--mute); padding: 20px; }

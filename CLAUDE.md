@@ -234,6 +234,8 @@ version, so changing a term changes its questions.
 - `player.html?team=<slug>&p=<name>`: one player's full page (season averages, advanced, CW ranks,
   splits, season highs, game log). For logged-in users it adds his Synergy play types, shot types
   and rule-written "scout reads" (`synergy-view.js` `byPlayer`), in the browser only.
+- Column order (David, Nov 2026): made, attempts and % side by side (FGM FGA FG%, 3PM 3PA 3P%), OREB and
+  DREB right after REB, AST next to TO. Attempts (FGA, 3PA) are ranked most-to-least without good/bad colours.
 - Qualified for player ranks: half his team's games and 10+ minutes a game; shooting % ranks also
   need volume (`PCT_MIN` in `scripts/build_cw_stats.js`).
 - `cw-stats.js` (`GriffinCW`) is shared: it draws the "Canada West team stats & ranks" panel above

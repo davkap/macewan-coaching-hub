@@ -122,20 +122,22 @@
   const esc = s => GriffinCW.esc(s);
   const fmt = (k, v) => GriffinCW.fmt(k, v);
 
+  // Column order (David, Nov 2026): made / attempts / % together, OREB and DREB right after REB,
+  // assists and turnovers side by side.
   const TEAM_VIEWS = {
-    Overview: ['winPct', 'ppg', 'oppPpg', 'margin', 'ortg', 'drtg', 'net', 'pace', 'rpg', 'apg', 'topg', 'spg', 'bpg'],
-    Shooting: ['fgPct', 'fg3Pct', 'ftPct', 'efg', 'ts', 'fg3mPg', 'fg3aRate', 'ftRate'],
-    'Ball & boards': ['apg', 'astRate', 'topg', 'tovPct', 'astTo', 'rpg', 'orpg', 'drpg', 'orebPct', 'drebPct'],
+    Overview: ['winPct', 'ppg', 'oppPpg', 'margin', 'ortg', 'drtg', 'net', 'pace', 'fgmPg', 'fgaPg', 'fgPct', 'fg3mPg', 'fg3aPg', 'fg3Pct', 'rpg', 'orpg', 'drpg', 'apg', 'topg', 'spg', 'bpg'],
+    Shooting: ['fgmPg', 'fgaPg', 'fgPct', 'fg3mPg', 'fg3aPg', 'fg3Pct', 'ftPct', 'efg', 'ts', 'fg3aRate', 'ftRate'],
+    'Ball & boards': ['rpg', 'orpg', 'drpg', 'orebPct', 'drebPct', 'apg', 'topg', 'astTo', 'astRate', 'tovPct'],
     Defence: ['oppPpg', 'drtg', 'oppFgPct', 'oppFg3Pct', 'oppEfg', 'oppTovPct', 'oppFtRate', 'oppFg3aRate', 'spg', 'bpg', 'pfpg']
   };
   const PLAYER_VIEWS = {
-    'Per game': ['gp', 'gs', 'mpg', 'ppg', 'rpg', 'apg', 'spg', 'bpg', 'topg', 'fgPct', 'fg3Pct', 'ftPct'],
-    Shooting: ['ppg', 'fgPct', 'fg3Pct', 'ftPct', 'efg', 'ts', 'fg3mPg', 'fg3aRate', 'ftRate', 'ftaPg'],
+    'Per game': ['gp', 'gs', 'mpg', 'ppg', 'fgmPg', 'fgaPg', 'fgPct', 'fg3mPg', 'fg3aPg', 'fg3Pct', 'ftPct', 'rpg', 'orpg', 'drpg', 'apg', 'topg', 'spg', 'bpg'],
+    Shooting: ['ppg', 'fgmPg', 'fgaPg', 'fgPct', 'fg3mPg', 'fg3aPg', 'fg3Pct', 'ftaPg', 'ftPct', 'efg', 'ts', 'fg3aRate', 'ftRate'],
     Advanced: ['mpg', 'usg', 'ts', 'astPct', 'astTo', 'orebPct', 'drebPct', 'stlPct', 'blkPct', 'gmsc'],
     'Per 40': ['mpg', 'pts40', 'reb40', 'ast40', 'ppg', 'rpg', 'apg']
   };
   const SHORT = { winPct: 'Win%', ppg: 'PTS', oppPpg: 'Opp PTS', margin: '+/-', ortg: 'ORtg', drtg: 'DRtg', net: 'Net', pace: 'Pace', rpg: 'REB', apg: 'AST', topg: 'TO', spg: 'STL', bpg: 'BLK', pfpg: 'PF',
-    fgPct: 'FG%', fg3Pct: '3P%', ftPct: 'FT%', efg: 'eFG%', ts: 'TS%', fg3mPg: '3PM', fg3aRate: '3PA rate', ftRate: 'FT rate', astRate: 'AST%', tovPct: 'TOV%', astTo: 'AST/TO', orpg: 'OREB', drpg: 'DREB',
+    fgPct: 'FG%', fg3Pct: '3P%', ftPct: 'FT%', efg: 'eFG%', ts: 'TS%', fgmPg: 'FGM', fgaPg: 'FGA', fg3mPg: '3PM', fg3aPg: '3PA', fg3aRate: '3PA rate', ftRate: 'FT rate', astRate: 'AST%', tovPct: 'TOV%', astTo: 'AST/TO', orpg: 'OREB', drpg: 'DREB',
     orebPct: 'OREB%', drebPct: 'DREB%', oppFgPct: 'Opp FG%', oppFg3Pct: 'Opp 3P%', oppEfg: 'Opp eFG%', oppTovPct: 'Forced TO%', oppFtRate: 'Opp FT rate', oppFg3aRate: 'Opp 3PA rate',
     gp: 'GP', gs: 'GS', mpg: 'MIN', ftaPg: 'FTA', usg: 'USG%', astPct: 'AST%', stlPct: 'STL%', blkPct: 'BLK%', gmsc: 'GmSc', pts40: 'PTS/40', reb40: 'REB/40', ast40: 'AST/40' };
 

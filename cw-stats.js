@@ -40,7 +40,7 @@
     if (key === 'astTo') return (+v).toFixed(2);
     if (PCT.test(key)) return (+v).toFixed(1) + '%';
     if (key === 'margin' || key === 'net') return (v > 0 ? '+' : '') + (+v).toFixed(1);
-    return typeof v === 'number' ? (Number.isInteger(v) && !/pg$|^pace$|rtg$|40$|gmsc/.test(key) ? String(v) : v.toFixed(1)) : esc(v);
+    return typeof v === 'number' ? (Number.isInteger(v) && !/pg$|^pace$|rtg$|40$|gmsc/i.test(key) ? String(v) : v.toFixed(1)) : esc(v);
   }
 
   const ord = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };

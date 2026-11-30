@@ -40,7 +40,8 @@ const wl = s => { const m = String(s || '').match(/(\d+)\s*-\s*(\d+)/); return m
 // Higher is better unless listed in LOWER.
 const TEAM_METRICS = {
   winPct: 'Win %', ppg: 'Points', oppPpg: 'Opp points', margin: 'Point margin',
-  fgPct: 'FG%', fg3Pct: '3P%', ftPct: 'FT%', efg: 'eFG%', ts: 'TS%', fg3mPg: '3PM', fg3aRate: '3PA rate', ftRate: 'FT rate',
+  fgmPg: 'FG made', fgaPg: 'FG attempts', fgPct: 'FG%', fg3mPg: '3P made', fg3aPg: '3P attempts', fg3Pct: '3P%', ftPct: 'FT%',
+  efg: 'eFG%', ts: 'TS%', fg3aRate: '3PA rate', ftRate: 'FT rate',
   rpg: 'Rebounds', orpg: 'Off reb', drpg: 'Def reb', orebPct: 'OREB%', drebPct: 'DREB%',
   apg: 'Assists', astRate: 'AST% (of FGM)', topg: 'Turnovers', tovPct: 'TOV%', astTo: 'AST/TO',
   spg: 'Steals', bpg: 'Blocks', pfpg: 'Fouls',
@@ -48,7 +49,7 @@ const TEAM_METRICS = {
   oppFgPct: 'Opp FG%', oppFg3Pct: 'Opp 3P%', oppEfg: 'Opp eFG%', oppTovPct: 'Forced TOV%', oppFtRate: 'Opp FT rate', oppFg3aRate: 'Opp 3PA rate'
 };
 const TEAM_LOWER = new Set(['oppPpg', 'topg', 'tovPct', 'pfpg', 'drtg', 'oppFgPct', 'oppFg3Pct', 'oppEfg', 'oppFtRate']);
-const TEAM_NEUTRAL = new Set(['pace', 'fg3aRate', 'oppFg3aRate']);   // ranked high-to-low, but not "good" or "bad"
+const TEAM_NEUTRAL = new Set(['pace', 'fg3aRate', 'oppFg3aRate', 'fgaPg', 'fg3aPg']);   // attempts: volume, not good or bad   // ranked high-to-low, but not "good" or "bad"
 
 const KEYS = ['mins', 'fgm', 'fga', 'fg3m', 'fg3a', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'a', 'to', 'stl', 'blk', 'pf', 'pts'];
 function sumGames(games, side) {
@@ -73,7 +74,7 @@ function teamLine(allGames) {
     ppg: r1(us.pts / gp), oppPpg: r1(th.pts / gp), margin: r1((us.pts - th.pts) / gp),
     fgPct: r1(pct(us.fgm, us.fga)), fg3Pct: r1(pct(us.fg3m, us.fg3a)), ftPct: r1(pct(us.ftm, us.fta)),
     efg: r1(pct(us.fgm + 0.5 * us.fg3m, us.fga)), ts: r1(pct(us.pts, 2 * (us.fga + 0.44 * us.fta))),
-    fg3mPg: r1(us.fg3m / gp), fg3aRate: r1(pct(us.fg3a, us.fga)), ftRate: r1(pct(us.fta, us.fga)),
+    fgmPg: r1(us.fgm / gp), fgaPg: r1(us.fga / gp), fg3mPg: r1(us.fg3m / gp), fg3aPg: r1(us.fg3a / gp), fg3aRate: r1(pct(us.fg3a, us.fga)), ftRate: r1(pct(us.fta, us.fga)),
     rpg: r1(us.reb / gp), orpg: r1(us.oreb / gp), drpg: r1(us.dreb / gp),
     orebPct: r1(pct(us.oreb, us.oreb + th.dreb)), drebPct: r1(pct(us.dreb, us.dreb + th.oreb)),
     apg: r1(us.a / gp), astRate: r1(pct(us.a, us.fgm)), topg: r1(us.to / gp), tovPct: r1(pct(us.to, poss)),
@@ -101,12 +102,13 @@ function rankAll(items, key, lowerIsBetter) {
 // ---- Player metrics -------------------------------------------------------
 const PLAYER_METRICS = {
   ppg: 'Points', rpg: 'Rebounds', apg: 'Assists', spg: 'Steals', bpg: 'Blocks', topg: 'Turnovers', mpg: 'Minutes',
-  orpg: 'Off reb', drpg: 'Def reb', fgPct: 'FG%', fg3Pct: '3P%', ftPct: 'FT%', fg3mPg: '3PM', ftaPg: 'FTA',
+  orpg: 'Off reb', drpg: 'Def reb', fgmPg: 'FG made', fgaPg: 'FG attempts', fgPct: 'FG%', fg3mPg: '3P made', fg3aPg: '3P attempts',
+  fg3Pct: '3P%', ftPct: 'FT%', ftaPg: 'FTA',
   efg: 'eFG%', ts: 'TS%', usg: 'Usage %', astPct: 'AST%', orebPct: 'OREB%', drebPct: 'DREB%', stlPct: 'STL%', blkPct: 'BLK%',
   astTo: 'AST/TO', gmsc: 'Game Score', pts40: 'Pts / 40', reb40: 'Reb / 40', ast40: 'Ast / 40', fg3aRate: '3PA rate', ftRate: 'FT rate'
 };
 const PLAYER_LOWER = new Set(['topg']);
-const PLAYER_NEUTRAL = new Set(['fg3aRate', 'ftRate', 'mpg']);
+const PLAYER_NEUTRAL = new Set(['fg3aRate', 'ftRate', 'mpg', 'fgaPg', 'fg3aPg']);
 // Shooting % ranks need volume (per game): FG 3 att, 3P 1.5 att, FT 1.5 att.
 const PCT_MIN = { fgPct: ['fga', 3], efg: ['fga', 3], ts: ['fga', 3], fg3Pct: ['fg3a', 1.5], ftPct: ['fta', 1.5] };
 
@@ -126,7 +128,7 @@ function playerLine(ps, team, log, fields, games) {
     gp, gs: n(ps.gs), min, mpg: per(min), pts, ppg: per(pts), reb, rpg: per(reb), orpg: per(oreb), drpg: per(dreb),
     a, apg: per(a), to, topg: per(to), stl, spg: per(stl), blk, bpg: per(blk), pf, pfpg: per(pf),
     fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
-    fgPct: r1(pct(fgm, fga)), fg3Pct: r1(pct(fg3m, fg3a)), ftPct: r1(pct(ftm, fta)), fg3mPg: per(fg3m), ftaPg: per(fta),
+    fgPct: r1(pct(fgm, fga)), fg3Pct: r1(pct(fg3m, fg3a)), ftPct: r1(pct(ftm, fta)), fgmPg: per(fgm), fgaPg: per(fga), fg3mPg: per(fg3m), fg3aPg: per(fg3a), ftaPg: per(fta),
     efg: r1(pct(fgm + 0.5 * fg3m, fga)), ts: r1(pct(pts, 2 * (fga + 0.44 * fta))),
     fg3aRate: r1(pct(fg3a, fga)), ftRate: r1(pct(fta, fga)),
     astTo: to ? Math.round(100 * a / to) / 100 : null,

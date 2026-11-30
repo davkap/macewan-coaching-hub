@@ -226,10 +226,11 @@
 
       <div class="card"><h2>Season averages <small>small chip = rank among qualified Canada West players</small></h2>
         <div class="tiles">
-          ${tile(me, 'ppg', 'Points', teamRank(me, 'ppg'))}${tile(me, 'rpg', 'Rebounds', teamRank(me, 'rpg'))}${tile(me, 'apg', 'Assists', teamRank(me, 'apg'))}
-          ${tile(me, 'spg', 'Steals')}${tile(me, 'bpg', 'Blocks')}${tile(me, 'topg', 'Turnovers')}
-          ${tile(me, 'fgPct', 'FG%', `${me.fgm}-${me.fga}`)}${tile(me, 'fg3Pct', '3P%', `${me.fg3m}-${me.fg3a}`)}${tile(me, 'ftPct', 'FT%', `${me.ftm}-${me.fta}`)}
-          ${tile(me, 'orpg', 'Off reb')}${tile(me, 'drpg', 'Def reb')}${tile(me, 'mpg', 'Minutes', teamRank(me, 'mpg'))}
+          ${tile(me, 'ppg', 'Points', teamRank(me, 'ppg'))}${tile(me, 'mpg', 'Minutes', teamRank(me, 'mpg'))}
+          ${tile(me, 'fgmPg', 'FG made')}${tile(me, 'fgaPg', 'FG attempts')}${tile(me, 'fgPct', 'FG%', `${me.fgm}-${me.fga}`)}
+          ${tile(me, 'fg3mPg', '3P made')}${tile(me, 'fg3aPg', '3P attempts')}${tile(me, 'fg3Pct', '3P%', `${me.fg3m}-${me.fg3a}`)}
+          ${tile(me, 'ftPct', 'FT%', `${me.ftm}-${me.fta}`)}${tile(me, 'rpg', 'Rebounds', teamRank(me, 'rpg'))}${tile(me, 'orpg', 'Off reb')}${tile(me, 'drpg', 'Def reb')}
+          ${tile(me, 'apg', 'Assists', teamRank(me, 'apg'))}${tile(me, 'topg', 'Turnovers')}${tile(me, 'spg', 'Steals')}${tile(me, 'bpg', 'Blocks')}
         </div>
       </div>
 

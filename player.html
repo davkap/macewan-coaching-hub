@@ -43,7 +43,9 @@
     .tile .v { font: 800 22px Montserrat, sans-serif; margin-top: 2px; }
     .tile .s { font-size: 11.5px; color: var(--mute); margin-top: 2px; min-height: 17px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tbl-wrap { overflow: auto; -webkit-overflow-scrolling: touch; max-height: 78vh; max-height: 78dvh; }
+    /* Header row stays frozen while scrolling down (David, Nov 2026). */
+    thead th { position: sticky; top: 0; z-index: 2; background: var(--card); box-shadow: inset 0 -1px 0 var(--line, #333); }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     th, td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: right; white-space: nowrap; }
     th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mute); font-weight: 700; }

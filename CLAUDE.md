@@ -236,6 +236,8 @@ version, so changing a term changes its questions.
   and rule-written "scout reads" (`synergy-view.js` `byPlayer`), in the browser only.
 - Column order (David, Nov 2026): made, attempts and % side by side (FGM FGA FG%, 3PM 3PA 3P%), OREB and
   DREB right after REB, AST next to TO. Attempts (FGA, 3PA) are ranked most-to-least without good/bad colours.
+- Tables (David, Nov 2026): MacEwan maroon on every other row, gold tint on every other column, name column
+  and header row frozen (each table scrolls inside its own box, max 78% of the screen tall, so the header can stick).
 - Qualified for player ranks: half his team's games and 10+ minutes a game; shooting % ranks also
   need volume (`PCT_MIN` in `scripts/build_cw_stats.js`).
 - `cw-stats.js` (`GriffinCW`) is shared: it draws the "Canada West team stats & ranks" panel above

@@ -93,6 +93,24 @@
     return map;
   }
 
+  // The freshly built card for a saved card. Names can differ between the
+  // saved version and today's roster ("Nate Hosannah" vs "Nathaniel Hosannah"),
+  // so after the full name we try jersey number + surname, then a surname
+  // only one player on the roster has.
+  function freshKeyFor(card) {
+    if (!freshStats) return '';
+    const name = cardPlayerName(card);
+    if (freshStats[name]) return name;
+    const surname = n => n.split(/\s+/).pop();
+    const num = (headerParts(card)[0] || '').replace('#', '').trim();
+    const keys = Object.keys(freshStats);
+    const same = keys.filter(k => surname(k) === surname(name));
+    const byNum = same.filter(k => ((freshStats[k].header[0] || '').replace('#', '').trim()) === num);
+    if (byNum.length === 1) return byNum[0];
+    return same.length === 1 ? same[0] : '';
+  }
+  function freshFor(card) { const k = freshKeyFor(card); return k ? freshStats[k] : null; }
+
   // ---- Automatic tags, notes and Starters/Bench split -----------------------
   // The build fills in each card's tags (C/O, DTRAN, PNR, PIN/DHO, REBOUND) and
   // a stats-based note, and puts players who started most games under
@@ -231,7 +249,7 @@
   function noCoachText(container) {
     if (!freshStats) return false;
     const cards = Array.from(container.querySelectorAll('.card'));
-    return cards.length > 0 && cards.every(card => freshStats[cardPlayerName(card)] &&
+    return cards.length > 0 && cards.every(card => freshFor(card) &&
       tagsAreAuto(card.querySelector('.tactical-tags')) &&
       isAutoText(card.querySelector('.scout-notes'), isAutoNote));
   }
@@ -240,7 +258,7 @@
   // slot of the same player (players new to the roster get their fresh card).
   function resection(container, freshSkeleton) {
     const saved = {};
-    container.querySelectorAll('.card').forEach(card => { saved[cardPlayerName(card)] = card; });
+    container.querySelectorAll('.card').forEach(card => { saved[freshKeyFor(card) || cardPlayerName(card)] = card; });
     container.innerHTML = freshSkeleton;
     container.querySelectorAll('.card').forEach(slot => {
       const card = saved[cardPlayerName(slot)];
@@ -277,10 +295,35 @@
     if (changed) card.querySelector('.player-header').textContent = parts.join(' • ');
   }
 
+  // Players who joined the roster after the cards were saved (e.g. back from
+  // injury, David Dec 2026) get their freshly built card, under Starters or
+  // Bench as the build placed them. A saved version remembers the roster it
+  // was saved with (data-roster-order), so a card a coach deleted on purpose
+  // stays deleted; versions saved before that existed get every missing player.
+  function addMissingPlayers(container, savedHtml) {
+    if (!freshStats || !freshSkeleton) return;
+    const have = new Set();
+    container.querySelectorAll('.card').forEach(card => { const k = freshKeyFor(card); if (k) have.add(k); });
+    const tmp = document.createElement('textarea');
+    tmp.innerHTML = (savedHtml.match(/data-roster-order="([^"]*)"/) || [])[1] || '';
+    const savedRoster = new Set(tmp.value.split('|').map(n => n.trim().toLowerCase()).filter(Boolean));
+    const fresh = document.createElement('div');
+    fresh.innerHTML = freshSkeleton;
+    const grids = Array.from(container.querySelectorAll('.grid'));
+    if (!grids.length) return;
+    fresh.querySelectorAll('.card').forEach(card => {
+      const k = cardPlayerName(card);
+      if (!k || have.has(k) || savedRoster.has(k)) return;
+      const grid = card.classList.contains('starter') ? grids[0] : grids[grids.length - 1];
+      card.style.position = 'relative';
+      grid.appendChild(card);
+    });
+  }
+
   function applyFreshStats(container) {
     if (!freshStats) return;
     container.querySelectorAll('.card').forEach(card => {
-      const fresh = freshStats[cardPlayerName(card)];
+      const fresh = freshFor(card);
       if (!fresh) return;
       applyFreshHeader(card, fresh);
       applyFreshPhoto(card, fresh);
@@ -698,6 +741,7 @@
         container.innerHTML = htmlContent;
       }
       if (freshSkeleton && savedLayoutIsAuto(htmlContent, container)) resection(container, freshSkeleton);
+      else addMissingPlayers(container, htmlContent);
       container.querySelectorAll('.card').forEach(card => {
         card.style.position = 'relative';
       });

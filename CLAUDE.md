@@ -89,6 +89,11 @@ row back into the snapshot (and the "Last 5 Games" row, unless a coach typed it 
 built Last 5 numbers are remembered on the row as `data-auto-last5`; a row that still matches them,
 or a snapshot saved before Nov 2026 without the marker, is refreshed).
 Don't bump `data-template-version` in `build_scout_cards.js`: that discards every saved edit.
+Players who join the roster after a team's cards were saved (back from injury, late arrivals) get their
+built card added under Starters/Bench (`addMissingPlayers`); a saved version remembers its roster
+(`data-roster-order`), so a card a coach deleted stays deleted. Saved cards are matched to today's roster
+by full name, then jersey number + surname, then a unique surname (`freshKeyFor`: "Nate" vs "Nathaniel").
+Headshots the scraped roster lacks go in `data/player-photos.json` (team slug → lower-case name → URL).
 
 The build fills every card from stats using the staff's rules (`closeoutFor` / `renderCard`
 in `build_scout_cards.js`):

@@ -62,6 +62,8 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&am
 // madeAtt / closeoutFor (staff closeout rules) live in scripts/lib/closeouts.js,
 // shared with the scouting report writer.
 const { madeAtt, closeoutFor } = require('./scripts/lib/closeouts');
+let PLAYER_PHOTOS = {};
+try { PLAYER_PHOTOS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'player-photos.json'), 'utf-8')); } catch (e) {}
 
 const f1 = n => (Math.round(n * 10) / 10).toFixed(1);
 const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
@@ -246,7 +248,9 @@ function generateScoutCardsHtml(teamItem) {
     // URL-encoded so its quotes can't break the <img> tag it sits in.
     const fallbackSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140"><rect width="120" height="140" fill="#e0e0e0"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="bold" fill="#555">#${num}</text></svg>`);
-    let rawPhoto = p.photo || '';
+    // Headshots that the scraped roster doesn't carry (data/player-photos.json,
+    // keyed by team slug then player name in lower case).
+    let rawPhoto = p.photo || ((PLAYER_PHOTOS[teamItem.slug] || {})[String(p.name || '').trim().toLowerCase()]) || '';
     if (rawPhoto.includes('gohorns.ca/images/')) {
       rawPhoto = rawPhoto.replace('https://gohorns.ca/images/', 'https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/gohorns.ca/images/');
     }

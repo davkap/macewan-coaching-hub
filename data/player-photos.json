@@ -1,0 +1,6 @@
+{
+  "_note": "Official headshots the usportshoops.ca roster doesn't include. Team slug -> player name (lower case) -> image URL. Used by build_scout_cards.js.",
+  "lethbridge-pronghorns": {
+    "jaxen perrett": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/gohorns.ca/images/2025/10/9/MBB-83.jpg"
+  }
+}

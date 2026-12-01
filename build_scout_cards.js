@@ -382,6 +382,8 @@ function generateScoutCardsHtml(teamItem) {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      /* Keep faces in view when the tile crops (phones show a wide, short tile). */
+      object-position: 50% 12%;
       display: block;
     }
     .card-info {
@@ -447,7 +449,7 @@ function generateScoutCardsHtml(teamItem) {
       body { padding: 12px; }
       .grid { grid-template-columns: minmax(0, 1fr); }
       .card { flex-direction: column; min-width: 0; }
-      .photo-tile { width: 100%; height: 180px; }
+      .photo-tile { width: 100%; height: 240px; flex-basis: auto; }
       .card-info { min-width: 0; width: 100%; }
       /* 10 stat columns don't fit a phone: let the table scroll sideways */
       .stats-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }

@@ -93,7 +93,7 @@ Players who join the roster after a team's cards were saved (back from injury, l
 built card added under Starters/Bench (`addMissingPlayers`); a saved version remembers its roster
 (`data-roster-order`), so a card a coach deleted stays deleted. Saved cards are matched to today's roster
 by full name, then jersey number + surname, then a unique surname (`freshKeyFor`: "Nate" vs "Nathaniel").
-Headshots the scraped roster lacks go in `data/player-photos.json` (team slug → lower-case name → URL).
+Headshots in `data/player-photos.json` (team slug → lower-case name → URL) win over the roster's own photo links.
 
 The build fills every card from stats using the staff's rules (`closeoutFor` / `renderCard`
 in `build_scout_cards.js`):

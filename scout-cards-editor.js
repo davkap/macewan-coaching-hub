@@ -967,15 +967,18 @@
             card.classList.add('key');
             btnToggle.innerText = 'Bench';
             btnToggle.classList.remove('starter');
-            if (benchGrid) benchGrid.appendChild(card);
-            showToast('Moved player to Rotational & Bench section');
+            // A starter moved to the bench goes to the TOP of the bench (David, Dec 2026).
+            if (benchGrid) benchGrid.insertBefore(card, benchGrid.firstElementChild);
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            showToast('Moved player to the top of the Bench section');
           } else {
             card.classList.remove('key');
             card.classList.add('starter');
             btnToggle.innerText = '⭐ Starter';
             btnToggle.classList.add('starter');
             if (startersGrid) startersGrid.appendChild(card);
-            showToast('Moved player to Starters section');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            showToast('Moved player to the end of the Starters section');
           }
         };
         card.appendChild(btnToggle);

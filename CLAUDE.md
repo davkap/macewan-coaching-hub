@@ -115,6 +115,8 @@ PIN/DHO, REBOUND) and the note only while it still holds the automatic value (re
 coach has changed, and re-sorts Starters/Bench only if
 the saved order is the automatic one (or no coach has written any tags/notes on that team yet).
 Anything a coach typed, and any order a coach set on cards they wrote on, is kept.
+In Edit mode the Starter/Bench button puts a starter moved to the bench at the top of the Bench, and a
+bench player moved up at the end of the Starters (David, Dec 2026); ▲▼ reorder within a section.
 
 ## Shot Tracker → MacEwan Database
 

@@ -251,7 +251,8 @@ function generateScoutCardsHtml(teamItem) {
     // Headshots that the scraped roster doesn't carry (data/player-photos.json,
     // keyed by team slug then player name in lower case).
     let rawPhoto = p.photo || ((PLAYER_PHOTOS[teamItem.slug] || {})[String(p.name || '').trim().toLowerCase()]) || '';
-    if (rawPhoto.includes('gohorns.ca/images/')) {
+    // Sized links ("?width=…") are resized by gohorns.ca itself, so keep them.
+    if (rawPhoto.includes('gohorns.ca/images/') && !rawPhoto.includes('?')) {
       rawPhoto = rawPhoto.replace('https://gohorns.ca/images/', 'https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/gohorns.ca/images/');
     }
     const photoUrl = rawPhoto || fallbackSvg;

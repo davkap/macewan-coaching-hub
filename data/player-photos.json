@@ -1,6 +1,12 @@
 {
   "_note": "Official headshots the usportshoops.ca roster doesn't include. Team slug -> player name (lower case) -> image URL. Used by build_scout_cards.js.",
   "lethbridge-pronghorns": {
-    "jaxen perrett": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/gohorns.ca/images/2025/10/9/MBB-83.jpg"
+    "jaxen perrett": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/gohorns.ca/images/2025/10/9/MBB-83.jpg",
+    "iyayi osunde": "https://gohorns.ca/images/2026/10/15/26-27_Iyayi_Osunde.jpg?width=400&height=500&mode=crop&anchor=topcenter",
+    "cashton mah": "https://gohorns.ca/images/2026/10/15/26-27_Cashton_Mah.jpg?width=400&height=500&mode=crop&anchor=topcenter",
+    "kai gibbons": "https://gohorns.ca/images/2026/10/15/26-27_Kai_Gibbons.jpg?width=400&height=500&mode=crop&anchor=topcenter",
+    "benedict agyei": "https://gohorns.ca/images/2026/10/15/26-27_Benedict_Agyei.jpg?width=400&height=500&mode=crop&anchor=topcenter",
+    "joshua francis": "https://gohorns.ca/images/2026/10/15/26-27_Joshua_Francis.jpg?width=400&height=500&mode=crop&anchor=topcenter",
+    "nathaniel hosannah": "https://gohorns.ca/images/2026/10/15/26-27_Nathaniel_Hosannah.jpg?width=400&height=500&mode=crop&anchor=topcenter"
   }
 }

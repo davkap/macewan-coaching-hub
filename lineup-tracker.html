@@ -429,12 +429,16 @@
     tr.small-sample td { color:#8a8a8a; }
     tr.small-sample td > * { opacity:.55; }
 
-    /* Frozen header row + rank + name columns (David, Dec 2026). Each table scrolls inside its own
-       box (both ways) so the header can stick; first column and the name column stay put sideways. */
+    /* Frozen header row + rank + name columns (David, Dec 2026). Each table scrolls sideways in its own box;
+       up/down moves the page (a box that scrolled both ways trapped thumbs on phones). The header row is
+       pinned to the top of the screen by a floating copy (.float-head, updateFloatHead); the first column
+       and the name column stay put sideways. */
     :root { --fz1: 64px; }
-    .table-container { overflow:auto; max-height:78vh; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
+    .table-container { overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
     .table-container table { border-collapse:separate; border-spacing:0; }
-    .table-container thead th { position:sticky; top:0; z-index:3; }
+    .float-head { position:fixed; top:0; z-index:60; overflow:hidden; display:none; background:#111217; box-shadow:0 4px 10px rgba(0,0,0,.6); }
+    .float-head table { border-collapse:separate; border-spacing:0; table-layout:fixed; }
+    .float-head th { box-sizing:border-box; }
     .fz-tbl :is(th,td):first-child { position:sticky; left:0; z-index:2; width:var(--fz1); min-width:var(--fz1); max-width:var(--fz1); box-sizing:border-box; background:var(--card-bg); white-space:normal; }
     .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) {
       position:sticky; left:var(--fz1); z-index:2; background:var(--card-bg); box-shadow:6px 0 6px -4px rgba(0,0,0,.75); }
@@ -446,10 +450,13 @@
       .table-container th, .table-container td { padding:9px 8px; }
       .table-container table { font-size:12.5px; }
       .pill-fn { display:none; }
-      .player-pill { padding:3px 6px; margin-right:3px; }
-      .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) { min-width:150px; max-width:52vw; white-space:normal; }
+      /* lineups as plain text on phones: "Wilmes · Presingular · Ampofo · Weir · Wol" */
+      .table-container .player-pill { border:0; background:none; padding:0; margin:0 4px 0 0; font-size:12.5px; white-space:nowrap; }
+      .table-container .player-pill.vet { color:#fff; }
+      .table-container .player-pill:not(.vet) { color:#cfcfcf; }
+      .table-container .player-pill + .player-pill::before { content:'·'; margin-right:4px; color:var(--mac-tan); }
+      .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) { min-width:170px; max-width:55vw; white-space:normal; }
     }
-    @media (orientation:landscape) and (max-height:500px) { .table-container { max-height:86vh; max-height:86dvh; } }
 
     /* Chart maker */
     .chart-btn { background:var(--mac-maroon); color:#fff; border:0; border-radius:8px; padding:8px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
@@ -2944,6 +2951,54 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     });
   }
 
+  /* Floating header: when the open table's header row scrolls off the top of the screen,
+     a copy is pinned there (same column widths, follows the table's sideways scroll; tapping
+     a heading sorts the real table). */
+  var floatHead = null, floatSrc = null, floatSig = "", floatRaf = 0;
+  function currentTableBox() {
+    const v = document.getElementById('view-' + currentView);
+    return v && v.style.display !== 'none' ? v.querySelector('.table-container') : null;
+  }
+  function updateFloatHead() {
+    floatRaf = 0;
+    if (!floatHead) return;
+    const box = currentTableBox(), table = box && box.querySelector('table'), thead = table && table.tHead;
+    const r = box && box.getBoundingClientRect();
+    const hh = thead ? thead.offsetHeight : 0;
+    if (!thead || !(r.top < 0 && r.bottom > hh + 40)) { floatHead.style.display = 'none'; return; }
+    const ths = [...thead.rows[0].cells];
+    const sig = table.getBoundingClientRect().width + '|' + ths.map(th => th.getBoundingClientRect().width + th.className).join(',');
+    if (floatSrc !== table || floatSig !== sig) {
+      floatSrc = table; floatSig = sig;
+      const t = document.createElement('table');
+      t.className = table.className;
+      t.style.width = table.getBoundingClientRect().width + 'px';
+      const h = thead.cloneNode(true);
+      [...h.rows[0].cells].forEach((th, i) => {
+        const w = ths[i].getBoundingClientRect().width + 'px';
+        th.style.width = w; th.style.minWidth = w; th.style.maxWidth = w;
+        th.addEventListener('click', () => ths[i].click());
+      });
+      t.appendChild(h);
+      floatHead.innerHTML = '';
+      floatHead.appendChild(t);
+    }
+    floatHead.style.display = 'block';
+    floatHead.style.left = r.left + box.clientLeft + 'px';
+    floatHead.style.width = box.clientWidth + 'px';
+    floatHead.scrollLeft = box.scrollLeft;
+  }
+  function queueFloatHead() { if (!floatRaf) floatRaf = requestAnimationFrame(updateFloatHead); }
+  function setupFloatHead() {
+    floatHead = document.createElement('div');
+    floatHead.className = 'float-head';
+    floatHead.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(floatHead);
+    window.addEventListener('scroll', queueFloatHead, { passive: true });
+    window.addEventListener('resize', () => { floatSig = ''; queueFloatHead(); });
+    document.querySelectorAll('[id^="view-"] .table-container').forEach(b => b.addEventListener('scroll', queueFloatHead, { passive: true }));
+  }
+
   /* ============================================================
      Chart maker (David, Dec 2026): turns the table on screen (the games picked,
      quarter, minimum minutes and sort included) into a bar chart picture to
@@ -3301,6 +3356,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   function initApp() {
     setupSortableHeaders();
     setupFrozenColumns();
+    setupFloatHead();
     setupCharts();
     loadDeletedGames();
     ingestShotTrackerLocalGames();
@@ -3692,6 +3748,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     renderDefenseLineupTable(curDefEvents, searchQ);
     renderTacticalEventLogTable(curOffEvents, curDefEvents, searchQ);
     reapplySorts();
+    if (typeof queueFloatHead === 'function') { floatSig = ''; queueFloatHead(); }
   }
 
   /* The four lineup cards at the top count the game picked (or all games):

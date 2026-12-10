@@ -168,9 +168,11 @@ gameId, or 'SET' (`selectedGames`). Every table header sorts on click (high→lo
 `secs` only), with a "Rank by: Raw +/- | Per 40 min" switch (raw is the default) and a minimum-minutes filter;
 Player adds On/Off (team net per 40 with him on minus off). Under 10 minutes is greyed out as a small sample.
 Q1–Q4 pills also filter stints by `quarter`. Each view has a "📖 How to read this" note explaining its columns.
-Phones (David, Dec 2026): each Database table scrolls both ways inside its own box (max 78% of the screen tall) with the
-header row, the first column (Rank/#) and the names column frozen (`setupFrozenColumns`, CSS `.fz-tbl` / `.fz-nN`); on
-phones and landscape phones lineup pills show surnames only (`pillName`, `.pill-fn`). "📊 Make chart" on every view
+Phones (David, Dec 2026): each Database table scrolls sideways only (up/down moves the page: a box that scrolled both
+ways trapped thumbs on phones). The first column (Rank/#) and the names column stay put sideways (`setupFrozenColumns`,
+CSS `.fz-tbl` / `.fz-nN`), and once the header row leaves the screen a copy is pinned to the top (`updateFloatHead`,
+`.float-head`; tapping it sorts the real table). On phones and landscape phones lineups are plain surnames joined by ·
+(`pillName`, `.pill-fn`). "📊 Make chart" on every view
 (`openChart` / `drawChart`) turns the table as shown (games picked, quarter, minimum minutes, search, sort) into a
 bar chart picture to download, share or show full screen to players; it reads the drawn rows, so new views get it free.
 

@@ -155,7 +155,19 @@ the box score minutes; missing check-ins/outs the scorer didn't log are listed i
 the Shot Tracker also has uses the tracker's gameId: the Database keeps the play-by-play stints and the phones'
 shots (`game.pbp`). Once a day has a play-by-play lineup, other hand-logged lineups for that day are hidden.
 Backup of the list before the import: Blobs key `macewan_lineup_games_backup_20261210`.
-canadawest.org rate-limits automated requests: fetch gently.
+canadawest.org rate-limits automated requests and then answers 202 with an empty page (a bot check: don't try to
+get around it); macewangriffins.ca serves the same box score files under the same ids. When building stints,
+a substitution takes effect exactly where the log lists it, even at the same clock time as a basket or free
+throw (waiting for the clock to move credited those points to the players who had just left). Rebuilt that
+way on Dec 10 2026 (backup of the earlier version: Blobs key `macewan_lineup_games_backup_20261210b`).
+
+Database research tools (David, Dec 2026): "🎯 Pick games / weeks" opens a picker (any games, whole weeks
+grouped Monday–Sunday, Conference only, Preseason / other, Last 2 weekends); `activeGameId` is then 'ALL', one
+gameId, or 'SET' (`selectedGames`). Every table header sorts on click (high→low, then low→high; Rank renumbers;
+`sortState` survives re-renders). 5-Man / Player / Duos / Trios show Min and Per 40 (from play-by-play stints'
+`secs` only), with a "Rank by: Raw +/- | Per 40 min" switch (raw is the default) and a minimum-minutes filter;
+Player adds On/Off (team net per 40 with him on minus off). Under 10 minutes is greyed out as a small sample.
+Q1–Q4 pills also filter stints by `quarter`. Each view has a "📖 How to read this" note explaining its columns.
 
 ### Play-by-play import and film review (Nov 2026)
 

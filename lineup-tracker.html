@@ -495,7 +495,7 @@
     <div class="stat-card" style="border-top-color: var(--mac-gold);">
       <h4>Top Impact Player (+/-)</h4>
       <div class="value" id="card-top-player" style="color:var(--mac-gold);">Ryan Ziolkowski (+3)</div>
-      <div class="subtext">14 stints • #1 Net Efficiency</div>
+      <div class="subtext" id="card-top-player-sub">14 stints • #1 Net Efficiency</div>
     </div>
     <div class="stat-card" style="border-top-color: var(--accent-blue);">
       <h4>Tactical Events Logged</h4>
@@ -3090,6 +3090,8 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     document.getElementById('card-tactical-events').textContent = (curOffEvents.length + curDefEvents.length) + " Events";
     document.getElementById('card-tactical-events-sub').textContent = `${curOffEvents.length} Offense • ${curDefEvents.length} Defense`;
 
+    updateLineupCards(stints);
+
     // Filter stints by search
     let filteredStints = stints;
     if (searchQ) {
@@ -3111,6 +3113,32 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     renderDefenseIndividualTable(curDefEvents, searchQ);
     renderDefenseLineupTable(curDefEvents, searchQ);
     renderTacticalEventLogTable(curOffEvents, curDefEvents, searchQ);
+  }
+
+  /* The four lineup cards at the top count the game picked (or all games):
+     stints, distinct 5-man units, the best unit and the best player by +/-. */
+  function updateLineupCards(stints) {
+    const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const sign = n => (n > 0 ? '+' : '') + n;
+    const units = {}, players = {};
+    stints.forEach(s => {
+      if (!s || !Array.isArray(s.players)) return;
+      const net = typeof s.net === 'number' ? s.net : 0;
+      const k = s.players.slice().sort().join('|');
+      const u = units[k] || (units[k] = { names: s.shortNames || s.players.map(n => n.split(' ')[0]), net: 0, n: 0 });
+      u.net += net; u.n++;
+      s.players.forEach(p => { const q = players[p] || (players[p] = { net: 0, n: 0 }); q.net += net; q.n++; });
+    });
+    const unitList = Object.values(units), playerList = Object.entries(players);
+    set('card-total-stints', stints.length + ' Stints');
+    set('card-total-stints-sub', activeGameId === 'ALL' ? 'All games combined' : 'In this game');
+    set('card-unique-lineups', unitList.length + ' Units');
+    const topU = unitList.sort((a, b) => b.net - a.net || b.n - a.n)[0];
+    set('card-top-lineup', topU ? sign(topU.net) + ' Net' : '—');
+    set('card-top-lineup-sub', topU ? topU.names.join(', ') : 'No stints yet');
+    const topP = playerList.sort((a, b) => b[1].net - a[1].net || b[1].n - a[1].n)[0];
+    set('card-top-player', topP ? topP[0] + ' (' + sign(topP[1].net) + ')' : '—');
+    set('card-top-player-sub', topP ? topP[1].n + ' stints • best +/- here' : 'No stints yet');
   }
 
   /* RENDER VIEW 1: STINTS */

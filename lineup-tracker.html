@@ -839,6 +839,27 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   </div>
 </div>
 
+<!-- Modal: Admin password, asked once before a game is deleted from the server -->
+<div class="modal-overlay" id="admin-pass-modal">
+  <div class="modal-content" style="max-width:420px">
+    <div class="modal-header">
+      <h3>🔒 Confirm it's the Admin login</h3>
+      <button class="close-modal" type="button" onclick="closeAdminPass(false)">&times;</button>
+    </div>
+    <form id="admin-pass-form" onsubmit="submitAdminPass(event)">
+      <div class="form-group">
+        <label for="admin-pass-input">Admin / Head Coach password</label>
+        <input type="password" id="admin-pass-input" autocomplete="current-password" required>
+      </div>
+      <div id="admin-pass-msg" style="color:#ff9999;font-size:13px;min-height:18px"></div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px;">
+        <button type="button" class="nav-btn" onclick="closeAdminPass(false)">Cancel</button>
+        <button type="submit" class="btn-add-game">Continue</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   const PLAYER_EXPERIENCE = {
   "Elisha Ampofo": {
@@ -2485,6 +2506,53 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   let offenseEvents = [];
   let defenseEvents = [];
 
+  /* The built-in sample plays (Oct 15 "Sample Opponent") are no longer shown.
+     Older visits saved them into this browser, so they are filtered out by id. */
+  const SEED_EVENT_IDS = new Set(SEED_OFFENSE_EVENTS.concat(SEED_DEFENSE_EVENTS).map(ev => ev && ev.id).filter(Boolean));
+  const notSeed = ev => !(ev && ev.id && SEED_EVENT_IDS.has(ev.id));
+
+  /* Games the Admin deleted (netlify/functions/delete-game.js), by gameId.
+     Every copy saved before the deletion is hidden, including the copies other
+     phones and laptops kept; a game tracked again afterwards shows up again. */
+  let deletedGames = {};
+  function isDeletedGame(gameId, savedAt) {
+    const d = gameId && deletedGames[gameId];
+    if (!d) return false;
+    const t = typeof savedAt === 'number' ? savedAt : Date.parse(savedAt || '');
+    return !(t && t > d.at);
+  }
+  function pruneDeletedGames() {
+    if (!Object.keys(deletedGames).length) return;
+    Object.keys(stReports).forEach(k => { const r = stReports[k]; if (r && isDeletedGame(r.gameId, r.updated)) delete stReports[k]; });
+    gamesData = gamesData.filter(g => !g || !(g.source === 'shot-tracker'
+      ? isDeletedGame(g.gameId) && !stGameIds.has(g.gameId)
+      : isDeletedGame(g.gameId, g.lastSaved)));
+    offenseEvents = offenseEvents.filter(ev => !ev || !isDeletedGame(ev.gameId));
+    defenseEvents = defenseEvents.filter(ev => !ev || !isDeletedGame(ev.gameId));
+    try {
+      localStorage.setItem('macewan_lineup_games', JSON.stringify(gamesData.filter(g => g && g.source !== 'shot-tracker')));
+      localStorage.setItem('game_offense_events', JSON.stringify(offenseEvents));
+      localStorage.setItem('game_defense_events', JSON.stringify(defenseEvents));
+      const local = JSON.parse(localStorage.getItem('macewan_st_reports') || '{}') || {};
+      Object.keys(local).forEach(k => { const r = local[k]; if (r && isDeletedGame(r.gameId, r.updated)) delete local[k]; });
+      localStorage.setItem('macewan_st_reports', JSON.stringify(local));
+    } catch (e) {}
+  }
+  function loadDeletedGames() {
+    return fetch('/.netlify/functions/delete-game', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (!d || !Array.isArray(d.deleted)) return;
+        deletedGames = {};
+        d.deleted.forEach(x => { if (x && x.gameId) deletedGames[x.gameId] = x; });
+        pruneDeletedGames();
+        rebuildShotTrackerGames();
+        populateGameDropdown();
+        updateReportSourceSelect();
+        renderAllViews();
+      }).catch(() => {});
+  }
+
   function dedupeEvents(list) {
     if (!Array.isArray(list)) return [];
     const seen = new Set();
@@ -2563,6 +2631,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
 
   function mergeStReport(key, r) {
     if (!r || !r.gameId) return;
+    if (isDeletedGame(r.gameId, r.updated)) return;
     const cur = stReports[key];
     if (!cur || (r.updated || 0) >= (cur.updated || 0)) stReports[key] = r;
   }
@@ -2662,6 +2731,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   }
 
   function initApp() {
+    loadDeletedGames();
     ingestShotTrackerLocalGames();
     loadTacticalEvents();
     populateGameDropdown();
@@ -2686,15 +2756,10 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     if (localOff) {
       try {
         var parsedOff = JSON.parse(localOff);
-        if (Array.isArray(parsedOff) && parsedOff.length > 0) {
-          offenseEvents = dedupeEvents(parsedOff);
-        } else {
-          offenseEvents = SEED_OFFENSE_EVENTS.slice();
-        }
-      } catch(e) { offenseEvents = SEED_OFFENSE_EVENTS.slice(); }
+        offenseEvents = Array.isArray(parsedOff) ? dedupeEvents(parsedOff).filter(notSeed) : [];
+      } catch(e) { offenseEvents = []; }
     } else {
-      offenseEvents = SEED_OFFENSE_EVENTS.slice();
-      localStorage.setItem('game_offense_events', JSON.stringify(offenseEvents));
+      offenseEvents = [];
     }
 
     // Defense Events
@@ -2702,15 +2767,10 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     if (localDef) {
       try {
         var parsedDef = JSON.parse(localDef);
-        if (Array.isArray(parsedDef) && parsedDef.length > 0) {
-          defenseEvents = dedupeEvents(parsedDef);
-        } else {
-          defenseEvents = SEED_DEFENSE_EVENTS.slice();
-        }
-      } catch(e) { defenseEvents = SEED_DEFENSE_EVENTS.slice(); }
+        defenseEvents = Array.isArray(parsedDef) ? dedupeEvents(parsedDef).filter(notSeed) : [];
+      } catch(e) { defenseEvents = []; }
     } else {
-      defenseEvents = SEED_DEFENSE_EVENTS.slice();
-      localStorage.setItem('game_defense_events', JSON.stringify(defenseEvents));
+      defenseEvents = [];
     }
 
     // Attempt remote Netlify Blob refresh in background
@@ -2723,7 +2783,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
             const map = new Map();
             remote.forEach(ev => { if (ev && ev.id) map.set(ev.id, ev); });
             offenseEvents.forEach(ev => { if (ev && ev.id) map.set(ev.id, ev); });
-            offenseEvents = Array.from(map.values());
+            offenseEvents = Array.from(map.values()).filter(notSeed).filter(ev => !ev || !isDeletedGame(ev.gameId));
             localStorage.setItem('game_offense_events', JSON.stringify(offenseEvents));
             populateGameDropdown();
             renderAllViews();
@@ -2740,7 +2800,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
             const map = new Map();
             remote.forEach(ev => { if (ev && ev.id) map.set(ev.id, ev); });
             defenseEvents.forEach(ev => { if (ev && ev.id) map.set(ev.id, ev); });
-            defenseEvents = Array.from(map.values());
+            defenseEvents = Array.from(map.values()).filter(notSeed).filter(ev => !ev || !isDeletedGame(ev.gameId));
             localStorage.setItem('game_defense_events', JSON.stringify(defenseEvents));
             populateGameDropdown();
             renderAllViews();
@@ -2786,6 +2846,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   function populateGameDropdown() {
     const dropdown = document.getElementById('game-select-dropdown');
     dropdown.innerHTML = '<option value="ALL">🏀 ALL GAMES (Cumulative Season)</option>';
+    pruneDeletedGames();
 
     // Auto-discover games from tactical events that might not be in gamesData yet
     const knownIds = new Set(gamesData.map(g => g.gameId));
@@ -2803,6 +2864,8 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       }
     });
 
+    if (activeGameId !== 'ALL' && !gamesData.some(g => g.gameId === activeGameId)) activeGameId = 'ALL';
+
     gamesData.forEach(g => {
       const opt = document.createElement('option');
       opt.value = g.gameId;
@@ -2814,7 +2877,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
 
     const delBtn = document.getElementById('btn-delete-game');
     if (delBtn) {
-      delBtn.style.display = (activeGameId !== 'ALL' && activeGameId !== 'game_20261008_lethbridge') ? 'inline-block' : (activeGameId !== 'ALL' && gamesData.length > 1 ? 'inline-block' : 'none');
+      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' ? 'inline-block' : 'none';
     }
   }
 
@@ -2824,25 +2887,91 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     updateReportSourceSelect();
     const delBtn = document.getElementById('btn-delete-game');
     if (delBtn) {
-      delBtn.style.display = (activeGameId !== 'ALL') ? 'inline-block' : 'none';
+      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' ? 'inline-block' : 'none';
     }
     renderAllViews();
   }
 
-  function deleteSelectedGame() {
+  /* Deleting a game removes it on the server for every coach
+     (netlify/functions/delete-game.js). Only the Admin / Head Coach login may. */
+  function canDeleteGames() {
+    return typeof window.isAdminOnly === 'function' && window.isAdminOnly();
+  }
+
+  let adminPassResolve = null;
+  function askAdminPassword(message) {
+    document.getElementById('admin-pass-msg').textContent = message || '';
+    document.getElementById('admin-pass-input').value = '';
+    document.getElementById('admin-pass-modal').style.display = 'flex';
+    document.getElementById('admin-pass-input').focus();
+    return new Promise(resolve => { adminPassResolve = resolve; });
+  }
+  function closeAdminPass(ok) {
+    document.getElementById('admin-pass-modal').style.display = 'none';
+    if (adminPassResolve) { adminPassResolve(ok); adminPassResolve = null; }
+  }
+  async function submitAdminPass(e) {
+    e.preventDefault();
+    const msg = document.getElementById('admin-pass-msg');
+    msg.textContent = 'Checking…';
+    try {
+      const r = await fetch('/.netlify/functions/verify-access', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'admin', password: document.getElementById('admin-pass-input').value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.ok && d.token) { sessionStorage.setItem('griffin_staff_token', d.token); closeAdminPass(true); }
+      else msg.textContent = d.message || 'That password did not work.';
+    } catch (err) { msg.textContent = 'Could not reach the server.'; }
+  }
+
+  function sendDeleteGame(g) {
+    return fetch('/.netlify/functions/delete-game', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Staff-Token': sessionStorage.getItem('griffin_staff_token') || '' },
+      body: JSON.stringify({ gameId: g.gameId, opponent: g.opponent || '', date: g.date || '' })
+    }).then(r => r.json().catch(() => ({})).then(d => Object.assign({ status: r.status }, d)));
+  }
+
+  async function deleteSelectedGame() {
     if (activeGameId === 'ALL') {
       alert("Please select a specific game from the dropdown to delete.");
       return;
     }
     const targetGame = gamesData.find(g => g.gameId === activeGameId);
     if (!targetGame) return;
+    if (!canDeleteGames()) {
+      alert("Only the Admin / Head Coach login can delete games.");
+      return;
+    }
+    if (!confirm("Delete vs. " + targetGame.opponent + " (" + targetGame.date + ") for every coach?\n\n" +
+                 "This removes the game and all its tracking from the server. It can't be undone.")) return;
 
-    if (confirm("Are you sure you want to delete game: vs. " + targetGame.opponent + " (" + targetGame.date + ")?")) {
-      gamesData = gamesData.filter(g => g.gameId !== activeGameId);
-      localStorage.setItem('macewan_lineup_games', JSON.stringify(gamesData));
-      activeGameId = gamesData.length > 0 ? gamesData[0].gameId : 'ALL';
+    const btn = document.getElementById('btn-delete-game');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Deleting…'; }
+    try {
+      let res = await sendDeleteGame(targetGame);
+      if (res.status === 401) {
+        sessionStorage.removeItem('griffin_staff_token');
+        if (await askAdminPassword('Enter the Admin password once to delete games from the server.')) res = await sendDeleteGame(targetGame);
+        else return;
+      }
+      if (!res.success) {
+        alert("The game was not deleted: " + (res.message || "the server did not answer.") + "\nNothing was changed.");
+        return;
+      }
+      deletedGames[targetGame.gameId] = res.deleted;
+      pruneDeletedGames();
+      rebuildShotTrackerGames();
+      activeGameId = 'ALL';
       populateGameDropdown();
+      updateReportSourceSelect();
       renderAllViews();
+      alert("Deleted vs. " + targetGame.opponent + " (" + targetGame.date + ") for every coach.");
+    } catch (e) {
+      alert("Could not reach the server, so the game was not deleted. Try again in a minute.");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🗑 Delete Game'; }
     }
   }
 

@@ -140,6 +140,13 @@ into the Database's event format (the format the old loggers used) so every view
 
 If you change either side, keep these names in sync or the Database will count plays wrong.
 
+Deleting a game (Dec 2026): the Database's 🗑 Delete Game button is shown to the Admin login only and calls
+`netlify/functions/delete-game.js` (admin staff pass in `X-Staff-Token`). It removes the game from
+`macewan_lineup_games`, `game_offense_events` / `game_defense_events` and every `st_report_<gameId>__*`, and
+adds it to the deleted list (Blobs store `hub-deletions`). The Database hides any copy saved before the
+deletion (other devices' local copies, the Lineup Logger re-sending its list); a game tracked again later shows.
+The built-in sample plays (Oct 15 "Sample Opponent") are no longer loaded.
+
 ### Play-by-play import and film review (Nov 2026)
 
 Setup → "Import play-by-play" builds a whole game from a school's Sidearm box score page

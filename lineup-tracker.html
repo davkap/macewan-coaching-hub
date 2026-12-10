@@ -426,7 +426,61 @@
     .how-to-read dl { margin:8px 0 0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 14px; }
     .how-to-read dt { font-weight:700; color:#fff; }
     .how-to-read dd { margin:0; }
-    tr.small-sample td { opacity:.55; }
+    tr.small-sample td { color:#8a8a8a; }
+    tr.small-sample td > * { opacity:.55; }
+
+    /* Frozen header row + rank + name columns (David, Dec 2026). Each table scrolls sideways in its own box;
+       up/down moves the page (a box that scrolled both ways trapped thumbs on phones). The header row is
+       pinned to the top of the screen by a floating copy (.float-head, updateFloatHead); the first column
+       and the name column stay put sideways. */
+    :root { --fz1: 64px; }
+    .table-container { overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
+    .table-container table { border-collapse:separate; border-spacing:0; }
+    .float-head { position:fixed; top:0; z-index:60; overflow:hidden; display:none; background:#111217; box-shadow:0 4px 10px rgba(0,0,0,.6); }
+    .float-head table { border-collapse:separate; border-spacing:0; table-layout:fixed; }
+    .float-head th { box-sizing:border-box; }
+    .fz-tbl :is(th,td):first-child { position:sticky; left:0; z-index:2; width:var(--fz1); min-width:var(--fz1); max-width:var(--fz1); box-sizing:border-box; background:var(--card-bg); white-space:normal; }
+    .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) {
+      position:sticky; left:var(--fz1); z-index:2; background:var(--card-bg); box-shadow:6px 0 6px -4px rgba(0,0,0,.75); }
+    .fz-tbl thead th:first-child, .fz-tbl.fz-n2 thead th:nth-child(2), .fz-tbl.fz-n3 thead th:nth-child(3), .fz-tbl.fz-n4 thead th:nth-child(4) { z-index:4; background:#111217; }
+    .fz-tbl tbody tr:hover td:first-child, .fz-tbl.fz-n2 tbody tr:hover td:nth-child(2), .fz-tbl.fz-n3 tbody tr:hover td:nth-child(3), .fz-tbl.fz-n4 tbody tr:hover td:nth-child(4) { background:#1b1d25; }
+    .player-pill { margin-bottom:2px; }
+    @media (max-width:820px), (max-height:500px) {
+      :root { --fz1: 48px; }
+      .table-container th, .table-container td { padding:9px 8px; }
+      .table-container table { font-size:12.5px; }
+      .pill-fn { display:none; }
+      /* lineups as plain text on phones: "Wilmes · Presingular · Ampofo · Weir · Wol" */
+      .table-container .player-pill { border:0; background:none; padding:0; margin:0 4px 0 0; font-size:12.5px; white-space:nowrap; }
+      .table-container .player-pill.vet { color:#fff; }
+      .table-container .player-pill:not(.vet) { color:#cfcfcf; }
+      .table-container .player-pill + .player-pill::before { content:'·'; margin-right:4px; color:var(--mac-tan); }
+      .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) { min-width:170px; max-width:55vw; white-space:normal; }
+    }
+
+    /* Chart maker */
+    .chart-btn { background:var(--mac-maroon); color:#fff; border:0; border-radius:8px; padding:8px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+    .chart-modal { display:none; position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.88); overflow:auto; padding:16px; }
+    .chart-modal.open { display:block; }
+    .chart-box { max-width:1060px; margin:0 auto; background:#151822; border:2px solid var(--mac-maroon); border-radius:12px; padding:16px; }
+    .chart-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; color:var(--mac-tan); font-weight:800; font-size:17px; }
+    .chart-opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:12px; }
+    .chart-opts label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--mac-tan); font-weight:700; min-width:0; }
+    .chart-opts label.chk { flex-direction:row; align-items:center; gap:8px; color:#ddd; font-weight:400; }
+    .chart-opts input[type=text], .chart-opts select { background:#0e1016; color:#eee; border:1px solid var(--border-color); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; min-width:0; width:100%; box-sizing:border-box; }
+    .chart-opts input[type=checkbox] { width:18px; height:18px; accent-color:var(--mac-maroon); }
+    .chart-canvas-wrap { background:#111217; border-radius:8px; overflow:hidden; }
+    .chart-canvas-wrap canvas { display:block; width:100%; height:auto; }
+    .chart-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .chart-actions button { background:#222634; color:#eee; border:1px solid var(--border-color); border-radius:8px; padding:10px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+    .chart-actions button.primary { background:var(--mac-maroon); border-color:var(--mac-maroon); color:#fff; }
+    .chart-empty { color:#aaa; padding:40px 16px; text-align:center; }
+    .chart-modal.present { padding:0; background:#111217; display:flex; align-items:center; justify-content:center; }
+    .chart-modal.present .chart-box { max-width:none; width:100%; border:0; padding:0; background:#111217; }
+    .chart-modal.present .chart-head, .chart-modal.present .chart-opts, .chart-modal.present .chart-actions, .chart-modal.present .chart-help { display:none; }
+    .chart-modal.present canvas { max-height:100vh; max-height:100dvh; object-fit:contain; }
+    .chart-exit { display:none; position:fixed; top:10px; right:10px; z-index:100001; background:rgba(0,0,0,.6); color:#fff; border:1px solid #555; border-radius:8px; padding:8px 12px; font:inherit; font-size:13px; }
+    .chart-modal.present .chart-exit { display:block; }
     .selector-controls { min-width:0; max-width:100%; flex-wrap:wrap; }
     .selector-controls .select-dropdown { max-width:100%; min-width:0; }
     .ss-tag { font-size:10px; color:var(--mac-gold); margin-left:4px; white-space:nowrap; }
@@ -2833,6 +2887,8 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     const m = o.secs / 60;
     return m.toFixed(1) + (m < 10 ? '<span class="ss-tag">small sample</span>' : '');
   }
+  /* Pill text: first name(s) hidden on phones inside lineup cells (CSS .pill-fn), so a 5-man unit fits in 2-3 lines. */
+  const pillName = p => { const w = String(p).trim().split(/\s+/); if (w.length < 2) return gpEsc(p); let last = w.pop(); if (/^(jr|sr|ii|iii|iv)\.?$/i.test(last) && w.length > 1) last = w.pop() + ' ' + last; return '<span class="pill-fn">' + gpEsc(w.join(' ')) + ' </span>' + gpEsc(last); };
   const smallRow = o => (o.secs > 0 && o.secs / 60 < 10 ? ' class="small-sample"' : '');
 
   /* Click a column header to sort its table high-to-low, then low-to-high.
@@ -2881,6 +2937,293 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     });
   }
   function reapplySorts() { Object.keys(sortState).forEach(id => { const tb = document.getElementById(id); if (tb) applySort(tb); }); }
+
+  /* Frozen columns: the first column (Rank / #) and the column holding the names
+     stay in place when a table is scrolled sideways (CSS .fz-tbl / .fz-nN). */
+  const NAME_COL_RE = /(player|name|combo|combination|lineup|defender)/i;
+  function setupFrozenColumns() {
+    document.querySelectorAll('[id^="view-"] .table-container table').forEach(table => {
+      const ths = [...table.querySelectorAll('thead th')];
+      let n = ths.findIndex((th, i) => i > 0 && NAME_COL_RE.test(th.textContent));
+      if (n < 1 || n > 3) n = 1;
+      table.dataset.nameCol = n;
+      table.classList.add('fz-tbl', 'fz-n' + (n + 1));
+    });
+  }
+
+  /* Floating header: when the open table's header row scrolls off the top of the screen,
+     a copy is pinned there (same column widths, follows the table's sideways scroll; tapping
+     a heading sorts the real table). */
+  var floatHead = null, floatSrc = null, floatSig = "", floatRaf = 0;
+  function currentTableBox() {
+    const v = document.getElementById('view-' + currentView);
+    return v && v.style.display !== 'none' ? v.querySelector('.table-container') : null;
+  }
+  function updateFloatHead() {
+    floatRaf = 0;
+    if (!floatHead) return;
+    const box = currentTableBox(), table = box && box.querySelector('table'), thead = table && table.tHead;
+    const r = box && box.getBoundingClientRect();
+    const hh = thead ? thead.offsetHeight : 0;
+    if (!thead || !(r.top < 0 && r.bottom > hh + 40)) { floatHead.style.display = 'none'; return; }
+    const ths = [...thead.rows[0].cells];
+    const sig = table.getBoundingClientRect().width + '|' + ths.map(th => th.getBoundingClientRect().width + th.className).join(',');
+    if (floatSrc !== table || floatSig !== sig) {
+      floatSrc = table; floatSig = sig;
+      const t = document.createElement('table');
+      t.className = table.className;
+      t.style.width = table.getBoundingClientRect().width + 'px';
+      const h = thead.cloneNode(true);
+      [...h.rows[0].cells].forEach((th, i) => {
+        const w = ths[i].getBoundingClientRect().width + 'px';
+        th.style.width = w; th.style.minWidth = w; th.style.maxWidth = w;
+        th.addEventListener('click', () => ths[i].click());
+      });
+      t.appendChild(h);
+      floatHead.innerHTML = '';
+      floatHead.appendChild(t);
+    }
+    floatHead.style.display = 'block';
+    floatHead.style.left = r.left + box.clientLeft + 'px';
+    floatHead.style.width = box.clientWidth + 'px';
+    floatHead.scrollLeft = box.scrollLeft;
+  }
+  function queueFloatHead() { if (!floatRaf) floatRaf = requestAnimationFrame(updateFloatHead); }
+  function setupFloatHead() {
+    floatHead = document.createElement('div');
+    floatHead.className = 'float-head';
+    floatHead.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(floatHead);
+    window.addEventListener('scroll', queueFloatHead, { passive: true });
+    window.addEventListener('resize', () => { floatSig = ''; queueFloatHead(); });
+    document.querySelectorAll('[id^="view-"] .table-container').forEach(b => b.addEventListener('scroll', queueFloatHead, { passive: true }));
+  }
+
+  /* ============================================================
+     Chart maker (David, Dec 2026): turns the table on screen (the games picked,
+     quarter, minimum minutes and sort included) into a bar chart picture to
+     show players. Works from the drawn rows, so every view gets it.
+     ============================================================ */
+  const CHART_SKIP_RE = /^(rank|#|stint #|year|usports yr|pos|stint ids|experience level)$/i;
+  const chart = { view: null, col: null, top: '10', order: 'high', hideSmall: false, title: '', titleEdited: false };
+  function chartTable(view) { return document.querySelector('#view-' + view + ' .table-container table'); }
+  function chartViewName(view) {
+    const b = document.getElementById('tab-' + view);
+    return b ? b.textContent.replace(/^[^A-Za-z0-9]+/, '').trim() : view;
+  }
+  function chartColumns(table) {
+    const ths = [...table.querySelectorAll('thead th')];
+    const rows = [...table.querySelectorAll('tbody tr')].filter(r => r.cells.length === ths.length);
+    const nameCol = +table.dataset.nameCol || 1;
+    return ths.map((th, i) => ({ i, label: th.textContent.trim() })).filter(c => {
+      if (c.i === 0 || c.i === nameCol || CHART_SKIP_RE.test(c.label) || / \/ /.test(c.label)) return false;
+      const nums = rows.filter(r => typeof cellSortValue(r.cells[c.i]) === 'number').length;
+      return rows.length > 0 && nums >= Math.max(1, rows.length * 0.5);
+    });
+  }
+  function chartLastName(full) {
+    const w = full.replace(/\(.*?\)/g, '').trim().split(/\s+/);
+    let last = w.pop() || '';
+    if (/^(jr|sr|ii|iii|iv)\.?$/i.test(last) && w.length) last = w.pop();
+    return last;
+  }
+  function chartRowLabel(td) {
+    const pills = td.querySelectorAll('.player-pill');
+    if (pills.length > 1) return [...pills].map(p => chartLastName(p.textContent)).join(' · ');
+    const clone = td.cloneNode(true);
+    clone.querySelectorAll('.ss-tag').forEach(x => x.remove());
+    return clone.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function chartFilterNote() {
+    const bits = [document.getElementById('active-game-title').textContent.trim()];
+    if (/^Q[1-4]$/.test(currentSubFilter)) bits.push(currentSubFilter + ' only');
+    else if (currentSubFilter && currentSubFilter !== 'all') bits.push('Filter: ' + currentSubFilter);
+    const mm = document.getElementById('min-minutes');
+    if (mm && +mm.value > 0 && ['aggregated', 'players', 'duos', 'trios'].includes(chart.view)) bits.push(mm.value + '+ minutes');
+    return bits.join(' • ');
+  }
+  function openChart(view) {
+    const table = chartTable(view);
+    if (!table) return;
+    const cols = chartColumns(table);
+    if (chart.view !== view) {
+      chart.view = view; chart.titleEdited = false;
+      const pref = rankMode === 'p40' ? /per 40/i : /net|\+\/-/i;
+      const pick = cols.find(c => pref.test(c.label)) || cols.find(c => /net|\+\/-|points|pts/i.test(c.label)) || cols[0];
+      chart.col = pick ? pick.i : null;
+    } else if (!cols.some(c => c.i === chart.col)) chart.col = cols[0] ? cols[0].i : null;
+    const sel = document.getElementById('chart-col');
+    sel.innerHTML = cols.map(c => `<option value="${c.i}"${c.i === chart.col ? ' selected' : ''}>${gpEsc(c.label)}</option>`).join('') || '<option value="">No number columns</option>';
+    document.getElementById('chart-top').value = chart.top;
+    document.getElementById('chart-order').value = chart.order;
+    document.getElementById('chart-small').checked = chart.hideSmall;
+    document.getElementById('chart-small-wrap').style.display = table.querySelector('tr.small-sample') ? '' : 'none';
+    document.getElementById('chart-modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    chartChanged();
+  }
+  function closeChart() {
+    const m = document.getElementById('chart-modal');
+    m.classList.remove('open', 'present');
+    document.body.style.overflow = '';
+  }
+  function chartDefaultTitle() {
+    const col = chartColumns(chartTable(chart.view)).find(c => c.i === chart.col);
+    return chartViewName(chart.view) + (col ? ': ' + col.label : '');
+  }
+  function chartChanged(fromTitle) {
+    chart.col = +document.getElementById('chart-col').value;
+    chart.top = document.getElementById('chart-top').value;
+    chart.order = document.getElementById('chart-order').value;
+    chart.hideSmall = document.getElementById('chart-small').checked;
+    const t = document.getElementById('chart-title');
+    if (fromTitle) { chart.titleEdited = t.value.trim() !== ''; }
+    if (!chart.titleEdited) t.value = chartDefaultTitle();
+    chart.title = t.value.trim() || chartDefaultTitle();
+    drawChart();
+  }
+  function chartData() {
+    const table = chartTable(chart.view);
+    const nameCol = +table.dataset.nameCol || 1;
+    const nCols = table.querySelectorAll('thead th').length;
+    let rows = [...table.querySelectorAll('tbody tr')].filter(r => r.cells.length === nCols).map(r => ({
+      label: chartRowLabel(r.cells[nameCol]), value: cellSortValue(r.cells[chart.col]), small: r.classList.contains('small-sample')
+    })).filter(r => typeof r.value === 'number' && r.label);
+    if (chart.hideSmall) rows = rows.filter(r => !r.small);
+    if (chart.order === 'high') rows.sort((a, b) => b.value - a.value);
+    else if (chart.order === 'low') rows.sort((a, b) => a.value - b.value);
+    if (chart.top !== 'all') rows = rows.slice(0, +chart.top);
+    return rows;
+  }
+  function drawChart() {
+    const cv = document.getElementById('chart-canvas');
+    const ctx = cv.getContext('2d');
+    const rows = chartData();
+    const col = chartColumns(chartTable(chart.view)).find(c => c.i === chart.col);
+    const colLabel = col ? col.label : '';
+    const isPct = /%/.test(colLabel);
+    const fmt = v => {
+      const s = Number.isInteger(v) ? String(Math.abs(v)) : Math.abs(v).toFixed(1);
+      const signed = /net|\+\/-|per 40|on\/off/i.test(colLabel);
+      return (v < 0 ? '−' : signed && v > 0 ? '+' : '') + s + (isPct ? '%' : '');
+    };
+    const W = 1000, PAD = 32, ROW = 40, BAR = 24, TOP = 112;
+    const hasSmall = rows.some(r => r.small);
+    const H = TOP + Math.max(rows.length, 1) * ROW + 70 + (hasSmall ? 20 : 0);
+    const S = 2;
+    cv.width = W * S; cv.height = H * S;
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    ctx.fillStyle = '#111217'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#98002e'; ctx.fillRect(0, 0, W, 6);
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#d1ad7d'; ctx.font = `800 26px ${FONT}`;
+    ctx.fillText(chart.title, PAD, 48, W - PAD * 2);
+    ctx.fillStyle = '#a9adb8'; ctx.font = `14px ${FONT}`;
+    ctx.fillText(chartFilterNote(), PAD, 74, W - PAD * 2);
+    if (!rows.length) {
+      ctx.fillStyle = '#ccc'; ctx.font = `16px ${FONT}`;
+      ctx.fillText('No rows with a number in this column for the games picked.', PAD, TOP + 24);
+      return;
+    }
+    ctx.font = `600 15px ${FONT}`;
+    const labelW = Math.min(390, Math.max(...rows.map(r => ctx.measureText(r.label + (r.small ? ' *' : '')).width)) + 10);
+    const minV = Math.min(0, ...rows.map(r => r.value)), maxV = Math.max(0, ...rows.map(r => r.value));
+    const x0 = PAD + labelW + 12 + (minV < 0 ? 70 : 0), x1 = W - PAD - (maxV > 0 ? 70 : 0);
+    const span = (maxV - minV) || 1;
+    const X = v => x0 + (v - minV) / span * (x1 - x0);
+    const zx = X(0);
+    const polar = minV < 0;
+    rows.forEach((r, k) => {
+      const yMid = TOP + k * ROW + ROW / 2;
+      // label
+      ctx.fillStyle = r.small ? '#8a8e99' : '#e8e8ea'; ctx.font = `600 15px ${FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      let lab = r.label + (r.small ? ' *' : '');
+      while (ctx.measureText(lab).width > labelW - 6 && lab.length > 4) lab = lab.slice(0, -2) + '…';
+      ctx.fillText(lab, PAD + labelW, yMid);
+      // bar: anchored at zero, rounded 4px only at the data end
+      const xa = X(Math.min(0, r.value)), xb = X(Math.max(0, r.value));
+      const w = Math.max(xb - xa, r.value === 0 ? 0 : 2);
+      ctx.globalAlpha = r.small ? 0.5 : 1;
+      ctx.fillStyle = r.value < 0 ? '#E5675F' : (polar || /net|\+\/-|per 40|on\/off/i.test(colLabel) ? '#4C9BE8' : '#d1ad7d');
+      const y = yMid - BAR / 2, rad = Math.min(4, w / 2);
+      ctx.beginPath();
+      if (r.value >= 0) { ctx.moveTo(xa, y); ctx.lineTo(xa + w - rad, y); ctx.arcTo(xa + w, y, xa + w, y + rad, rad); ctx.lineTo(xa + w, y + BAR - rad); ctx.arcTo(xa + w, y + BAR, xa + w - rad, y + BAR, rad); ctx.lineTo(xa, y + BAR); }
+      else { ctx.moveTo(xb, y); ctx.lineTo(xb - w + rad, y); ctx.arcTo(xb - w, y, xb - w, y + rad, rad); ctx.lineTo(xb - w, y + BAR - rad); ctx.arcTo(xb - w, y + BAR, xb - w + rad, y + BAR, rad); ctx.lineTo(xb, y + BAR); }
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      // value
+      ctx.fillStyle = '#f2f2f4'; ctx.font = `700 15px ${FONT}`;
+      if (r.value < 0) { ctx.textAlign = 'right'; ctx.fillText(fmt(r.value), xb - w - 8, yMid); }
+      else { ctx.textAlign = 'left'; ctx.fillText(fmt(r.value), xa + w + 8, yMid); }
+    });
+    // zero line
+    ctx.strokeStyle = '#5a5e6b'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(zx + 0.5, TOP - 6); ctx.lineTo(zx + 0.5, TOP + rows.length * ROW + 6); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    let fy = TOP + rows.length * ROW + 34;
+    ctx.fillStyle = '#8a8e99'; ctx.font = `13px ${FONT}`;
+    if (hasSmall) { ctx.fillText('* Under 10 minutes together: small sample, one good or bad run can swing it.', PAD, fy); fy += 20; }
+    const explain = /per 40/i.test(colLabel) ? 'Per 40 = our points minus theirs, scaled to 40 minutes on the floor. '
+      : /on\/off/i.test(colLabel) ? 'On/Off = team +/- per 40 with him on the floor, minus with him off. '
+      : /net|\+\/-/i.test(colLabel) ? 'Net = our points minus their points while on the floor. ' : '';
+    ctx.fillText(explain + 'MacEwan Griffins • MacEwan Database', PAD, fy);
+  }
+  function chartFileName() {
+    return 'griffins-' + (chart.title || 'chart').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.png';
+  }
+  function downloadChart() {
+    document.getElementById('chart-canvas').toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = chartFileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  }
+  function shareChart() {
+    document.getElementById('chart-canvas').toBlob(blob => {
+      if (!blob) return;
+      const file = new File([blob], chartFileName(), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: chart.title }).catch(() => {});
+      else downloadChart();
+    }, 'image/png');
+  }
+  function presentChart(on) { document.getElementById('chart-modal').classList.toggle('present', !!on); }
+  function setupCharts() {
+    const m = document.createElement('div');
+    m.id = 'chart-modal'; m.className = 'chart-modal';
+    m.innerHTML = `<button type="button" class="chart-exit" onclick="presentChart(false)">✕ Exit full screen</button>
+      <div class="chart-box">
+        <div class="chart-head"><span>📊 Make a chart</span><button type="button" class="chart-btn" style="background:#222634" onclick="closeChart()">✕ Close</button></div>
+        <div class="chart-opts">
+          <label style="grid-column:1/-1">Title<input type="text" id="chart-title" maxlength="90" oninput="chartChanged(true)"></label>
+          <label>Number to chart<select id="chart-col" onchange="chartChanged()"></select></label>
+          <label>Show<select id="chart-top" onchange="chartChanged()"><option value="5">Top 5</option><option value="8">Top 8</option><option value="10">Top 10</option><option value="15">Top 15</option><option value="all">All rows</option></select></label>
+          <label>Order<select id="chart-order" onchange="chartChanged()"><option value="high">Highest first</option><option value="low">Lowest first</option><option value="table">Same as the table</option></select></label>
+          <label class="chk" id="chart-small-wrap"><input type="checkbox" id="chart-small" onchange="chartChanged()">Leave out small samples (under 10 min)</label>
+        </div>
+        <div class="chart-canvas-wrap" onclick="if(document.getElementById('chart-modal').classList.contains('present'))presentChart(false)"><canvas id="chart-canvas" role="img" aria-label="Bar chart"></canvas></div>
+        <div class="chart-actions">
+          <button type="button" class="primary" onclick="downloadChart()">⬇ Download picture</button>
+          <button type="button" onclick="shareChart()">📤 Share</button>
+          <button type="button" onclick="presentChart(true)">⛶ Full screen (show players)</button>
+        </div>
+        <p class="chart-help" style="font-size:12px; color:#888; margin:10px 0 0;">The chart uses exactly what the table shows: the games picked, quarter filter, minimum minutes and search. Change those on the page, then press 📊 again. "Lowest first" is the one to use for numbers where low is good (points allowed).</p>
+      </div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if (e.target === m && !m.classList.contains('present')) closeChart(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && m.classList.contains('open')) { if (m.classList.contains('present')) presentChart(false); else closeChart(); } });
+    document.querySelectorAll('[id^="view-"]').forEach(v => {
+      const title = v.querySelector('.section-title');
+      if (!title || !v.querySelector('.table-container')) return;
+      const view = v.id.slice(5);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chart-btn'; b.textContent = '📊 Make chart';
+      b.addEventListener('click', () => openChart(view));
+      title.appendChild(b);
+    });
+  }
 
   /* ============================================================
      Shot Tracker reports → Combined Team Report
@@ -3012,6 +3355,9 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
 
   function initApp() {
     setupSortableHeaders();
+    setupFrozenColumns();
+    setupFloatHead();
+    setupCharts();
     loadDeletedGames();
     ingestShotTrackerLocalGames();
     loadTacticalEvents();
@@ -3402,6 +3748,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     renderDefenseLineupTable(curDefEvents, searchQ);
     renderTacticalEventLogTable(curOffEvents, curDefEvents, searchQ);
     reapplySorts();
+    if (typeof queueFloatHead === 'function') { floatSig = ''; queueFloatHead(); }
   }
 
   /* The four lineup cards at the top count the game picked (or all games):
@@ -3479,7 +3826,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
         : `<span style="color:#e74c3c; font-weight:700; font-size:11px;">⚠️ ${item.vetCount}/5 Vets</span>`;
       const playerPills = item.players.map(p => {
         const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
-        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${pillName(p)}</span>`;
       }).join('');
       return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
@@ -3514,7 +3861,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     tbody.innerHTML = list.map((item, idx) => {
       const pills = item.players.map(p => {
         const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
-        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${pillName(p)}</span>`;
       }).join(' <span style="color:var(--mac-tan); font-weight:bold;">+</span> ');
       return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
@@ -3547,7 +3894,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     tbody.innerHTML = list.map((item, idx) => {
       const pills = item.players.map(p => {
         const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
-        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${pillName(p)}</span>`;
       }).join(' <span style="color:var(--mac-tan); font-weight:bold;">+</span> ');
       return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>

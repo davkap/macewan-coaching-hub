@@ -147,6 +147,16 @@ adds it to the deleted list (Blobs store `hub-deletions`). The Database hides an
 deletion (other devices' local copies, the Lineup Logger re-sending its list); a game tracked again later shows.
 The built-in sample plays (Oct 15 "Sample Opponent") are no longer loaded.
 
+Lineup +/- from the play-by-play (Dec 2026): every game's 5-man stints were built from the official
+play-by-play (canadawest.org for conference games, macewangriffins.ca for preseason; both PrestoSports
+`/sports/mbkb/2026-27/boxscores/<id>.xml?view=plays`, with "enters the game"/"goes to the bench" rows and the
+running score) and saved in `macewan_lineup_games` with `source: 'pbp'` (each checked against the final score and
+the box score minutes; missing check-ins/outs the scorer didn't log are listed in the entry's `fixes`). A game
+the Shot Tracker also has uses the tracker's gameId: the Database keeps the play-by-play stints and the phones'
+shots (`game.pbp`). Once a day has a play-by-play lineup, other hand-logged lineups for that day are hidden.
+Backup of the list before the import: Blobs key `macewan_lineup_games_backup_20261210`.
+canadawest.org rate-limits automated requests: fetch gently.
+
 ### Play-by-play import and film review (Nov 2026)
 
 Setup → "Import play-by-play" builds a whole game from a school's Sidearm box score page

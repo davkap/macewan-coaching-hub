@@ -157,6 +157,14 @@ shots (`game.pbp`). Once a day has a play-by-play lineup, other hand-logged line
 Backup of the list before the import: Blobs key `macewan_lineup_games_backup_20261210`.
 canadawest.org rate-limits automated requests: fetch gently.
 
+Database research tools (David, Dec 2026): "🎯 Pick games / weeks" opens a picker (any games, whole weeks
+grouped Monday–Sunday, Conference only, Preseason / other, Last 2 weekends); `activeGameId` is then 'ALL', one
+gameId, or 'SET' (`selectedGames`). Every table header sorts on click (high→low, then low→high; Rank renumbers;
+`sortState` survives re-renders). 5-Man / Player / Duos / Trios show Min and Per 40 (from play-by-play stints'
+`secs` only), with a "Rank by: Raw +/- | Per 40 min" switch (raw is the default) and a minimum-minutes filter;
+Player adds On/Off (team net per 40 with him on minus off). Under 10 minutes is greyed out as a small sample.
+Q1–Q4 pills also filter stints by `quarter`. Each view has a "📖 How to read this" note explaining its columns.
+
 ### Play-by-play import and film review (Nov 2026)
 
 Setup → "Import play-by-play" builds a whole game from a school's Sidearm box score page

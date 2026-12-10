@@ -398,6 +398,39 @@
     }
 
     /* Modal */
+
+    /* Research tools (Dec 2026): game picker, rank switch, sortable headers, how-to-read notes */
+    .games-panel { display:none; background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:14px; margin:0 0 16px; }
+    .games-panel.open { display:block; }
+    .gp-quick { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center; }
+    .gp-quick .gp-count { font-size:13px; color:var(--mac-tan); font-weight:700; margin-left:auto; }
+    .gp-weeks { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px; }
+    .gp-week { border:1px solid var(--border-color); border-radius:10px; padding:8px 10px; min-width:0; }
+    .gp-week label.gp-wk { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:var(--mac-tan); margin-bottom:4px; cursor:pointer; }
+    .gp-game { display:flex; align-items:center; gap:8px; font-size:13px; padding:5px 0; color:#ddd; cursor:pointer; }
+    .gp-game .gp-res { margin-left:auto; color:#999; font-size:12px; white-space:nowrap; }
+    .gp-week input[type=checkbox] { width:18px; height:18px; accent-color:var(--mac-maroon); flex:none; }
+    .rank-controls { display:none; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; font-size:12px; color:var(--mac-tan); font-weight:700; }
+    .rank-controls.show { display:flex; }
+    .rank-controls .note { color:#888; font-weight:400; }
+    .seg { display:inline-flex; border:1px solid var(--border-color); border-radius:8px; overflow:hidden; }
+    .seg button { background:transparent; border:0; color:#ccc; padding:8px 12px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+    .seg button.on { background:var(--mac-maroon); color:#fff; }
+    th.sortable { cursor:pointer; user-select:none; white-space:nowrap; }
+    th.sortable::after { content:' \21C5'; opacity:.35; font-size:10px; }
+    th.sort-asc::after { content:' \25B2'; opacity:1; }
+    th.sort-desc::after { content:' \25BC'; opacity:1; }
+    .how-to-read { margin:0 0 10px; font-size:13px; color:#bbb; background:rgba(255,255,255,.03); border:1px solid var(--border-color); border-radius:8px; padding:8px 12px; }
+    .how-to-read summary { cursor:pointer; color:var(--mac-tan); font-weight:700; }
+    .how-to-read p { margin:8px 0 0; }
+    .how-to-read dl { margin:8px 0 0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 14px; }
+    .how-to-read dt { font-weight:700; color:#fff; }
+    .how-to-read dd { margin:0; }
+    tr.small-sample td { opacity:.55; }
+    .selector-controls { min-width:0; max-width:100%; flex-wrap:wrap; }
+    .selector-controls .select-dropdown { max-width:100%; min-width:0; }
+    .ss-tag { font-size:10px; color:var(--mac-gold); margin-left:4px; white-space:nowrap; }
+    @media (max-width:600px) { .how-to-read dl { grid-template-columns:minmax(0,1fr); } .how-to-read dd { margin-bottom:6px; } }
     .modal-overlay {
       display: none;
       position: fixed;
@@ -470,10 +503,14 @@
     <div class="selector-controls">
       <select class="select-dropdown" id="game-select-dropdown" onchange="onGameSelectChange(this.value)"></select>
       <select class="select-dropdown" id="report-source-dropdown" onchange="onReportSourceChange(this.value)" style="display:none" title="Which tracker's report to show"></select>
+      <button class="nav-btn" id="btn-games-panel" onclick="toggleGamesPanel()" aria-expanded="false" aria-controls="games-panel">🎯 Pick games / weeks</button>
       <button class="btn-add-game" onclick="openAddGameModal()">➕ Add Game</button>
       <button class="nav-btn" id="btn-delete-game" style="background:#4a1212; border-color:#782323; color:#ff9999; display:none;" onclick="deleteSelectedGame()">🗑 Delete Game</button>
     </div>
   </div>
+
+  <!-- Game picker: any set of games, whole weekends, conference only (Dec 2026) -->
+  <div class="games-panel" id="games-panel"></div>
 
   <!-- KPI Summary Cards -->
   <div class="summary-grid">
@@ -543,6 +580,17 @@
       <button class="pill-filter-btn" id="pill-three" onclick="setSubFilter('3PT')">3-Pointers</button>
       <button class="pill-filter-btn" id="pill-contested" onclick="setSubFilter('contested')">Contested</button>
     </div>
+
+    <!-- Lineup ranking (5-Man, Player, Duos, Trios) -->
+    <div class="rank-controls" id="rank-controls">
+      <span>Rank by:</span>
+      <span class="seg"><button type="button" id="rank-raw" class="on" onclick="setRankMode('raw')">Raw +/-</button><button type="button" id="rank-p40" onclick="setRankMode('p40')">Per 40 min</button></span>
+      <label for="min-minutes">Minimum minutes:</label>
+      <select id="min-minutes" class="select-dropdown" style="padding:6px 10px; font-size:12px;" onchange="renderAllViews()">
+        <option value="0">Any</option><option value="5">5+</option><option value="10">10+</option><option value="20">20+</option><option value="40">40+</option>
+      </select>
+      <span class="note">Minutes come from play-by-play games. Tap any column header to sort.</span>
+    </div>
   </div>
 
   <!-- VIEW 1: All Game Stints (+/-) -->
@@ -551,6 +599,10 @@
       <span>Game Stints Log (Calculated Point Sequences)</span>
       <span id="stint-count-label" style="font-size:13px; color:#888;">Showing 25 stints</span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: stints</summary>
+      <p>A stint is a stretch of game with the same five Griffins on the floor. It ends at every substitution.</p>
+      <dl><dt>Point Sequence</dt><dd>Every basket while that five was on: + is ours, − is theirs.</dd><dt>Net (+/-)</dt><dd>Our points minus their points during the stint. Positive means that five outscored the other team.</dd><dt>Quarter filter</dt><dd>Q1–Q4 above also filter stints, for play-by-play games (they know the quarter).</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -572,6 +624,10 @@
     <div class="section-title">
       <span>Aggregated 5-Man Lineup Totals (+/-)</span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: 5-man lineups</summary>
+      <p>Every five-man unit that has played together, added up over the games you picked.</p>
+      <dl><dt>Stints</dt><dd>How many separate times this exact five was on the floor together.</dd><dt>Min</dt><dd>Minutes this five played together (play-by-play games only; Shot Tracker and hand-logged lineups have no clock).</dd><dt>Net (+/-)</dt><dd>Our points minus theirs while this five was on. Rewards units that play a lot.</dd><dt>Per 40</dt><dd>Net scaled to 40 minutes, so a 6-minute unit and a 40-minute unit can be compared. Higher is better. Under 10 minutes is a small sample (greyed out and marked): one hot or cold run can swing it, so use it to decide what to watch on film, not as a verdict.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -579,9 +635,11 @@
             <th>Rank</th>
             <th>USports Experience</th>
             <th>5-Man Combination</th>
-            <th style="text-align:center;">Stints Played</th>
+            <th style="text-align:center;">Stints</th>
+            <th style="text-align:center;">Min</th>
+            <th style="text-align:center;">Net (+/-)</th>
+            <th style="text-align:center;">Per 40</th>
             <th style="text-align:center;">Stint IDs</th>
-            <th style="text-align:center;">Total Net (+/-)</th>
           </tr>
         </thead>
         <tbody id="tbody-aggregated"></tbody>
@@ -594,15 +652,20 @@
     <div class="section-title">
       <span>2-Player Duo Chemistry &amp; Synergy Matrix</span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: duos</summary>
+      <p>How each pair of players does when they share the floor.</p>
+      <dl><dt>Stints / Min</dt><dd>How often and how long the two played together.</dd><dt>Net (+/-)</dt><dd>Our points minus theirs with both on the floor.</dd><dt>Per 40</dt><dd>Net per 40 minutes together. Higher is better. Under 10 minutes is a small sample (greyed out and marked): one hot or cold run can swing it, so use it to decide what to watch on film, not as a verdict.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
           <tr>
             <th>Rank</th>
             <th>2-Player Combo</th>
-            <th style="text-align:center;">Stints Together</th>
+            <th style="text-align:center;">Stints</th>
+            <th style="text-align:center;">Min</th>
             <th style="text-align:center;">Net (+/-)</th>
-            <th style="text-align:center;">Avg Net / Stint</th>
+            <th style="text-align:center;">Per 40</th>
           </tr>
         </thead>
         <tbody id="tbody-duos"></tbody>
@@ -615,15 +678,20 @@
     <div class="section-title">
       <span>3-Player Trio Synergy Matrix</span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: trios</summary>
+      <p>How each group of three does when they share the floor. Good for finding a core to build lineups around.</p>
+      <dl><dt>Stints / Min</dt><dd>How often and how long the three played together.</dd><dt>Net (+/-)</dt><dd>Our points minus theirs with all three on the floor.</dd><dt>Per 40</dt><dd>Net per 40 minutes together. Higher is better. Under 10 minutes is a small sample (greyed out and marked): one hot or cold run can swing it, so use it to decide what to watch on film, not as a verdict.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
           <tr>
             <th>Rank</th>
             <th>3-Player Combination</th>
-            <th style="text-align:center;">Stints Together</th>
+            <th style="text-align:center;">Stints</th>
+            <th style="text-align:center;">Min</th>
             <th style="text-align:center;">Net (+/-)</th>
-            <th style="text-align:center;">Avg Net / Stint</th>
+            <th style="text-align:center;">Per 40</th>
           </tr>
         </thead>
         <tbody id="tbody-trios"></tbody>
@@ -636,6 +704,10 @@
     <div class="section-title">
       <span>Individual Player Overall +/- Impact</span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: players</summary>
+      <p>Each player’s plus/minus: what the score did while he was on the floor.</p>
+      <dl><dt>Stints / Min</dt><dd>How often and how long he was on the floor in the games you picked.</dd><dt>Net (+/-)</dt><dd>Our points minus theirs while he played. Starters and big-minute players pile up bigger numbers, good or bad.</dd><dt>Per 40</dt><dd>His net per 40 minutes on the floor. Fairer between starters and bench players. Under 10 minutes is a small sample (greyed out and marked): one hot or cold run can swing it, so use it to decide what to watch on film, not as a verdict.</dd><dt>On/Off</dt><dd>How much better (+) or worse (−) the team’s per-40 net is with him on the floor than with him on the bench. It accounts for how the team plays overall, so it’s the best single read here on who helps us win his minutes. It still depends on who he plays with and against.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -645,8 +717,11 @@
             <th>Pos</th>
             <th>USports Yr</th>
             <th style="text-align:center;">Experience Level</th>
-            <th style="text-align:center;">Stints On Court</th>
-            <th style="text-align:center;">Cumulative Net (+/-)</th>
+            <th style="text-align:center;">Stints</th>
+            <th style="text-align:center;">Min</th>
+            <th style="text-align:center;">Net (+/-)</th>
+            <th style="text-align:center;">Per 40</th>
+            <th style="text-align:center;">On/Off</th>
           </tr>
         </thead>
         <tbody id="tbody-players"></tbody>
@@ -660,6 +735,10 @@
       <span>🏀 Individual Offense &amp; Tactical Shot Quality</span>
       <span id="off-ind-count-label" style="font-size:13px; color:#888;"></span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: individual offence</summary>
+      <p>Built from plays logged in the Shot Tracker, so only games your staff tracked (or film-reviewed) count.</p>
+      <dl><dt>Possessions</dt><dd>Chances he finished: a shot, a trip to the line or a turnover.</dd><dt>FG% / eFG%</dt><dd>Shooting percentage. eFG% counts a three as 1.5 makes, so it’s the fairer way to compare a shooter with a finisher. Canada West teams average about 49% eFG.</dd><dt>Shot Breakdown</dt><dd>R rim · P paint · J mid-range · 3PT threes. More R and 3PT, fewer J, is usually the better shot diet.</dd><dt>Contest %</dt><dd>Share of his shots that were contested. Lower usually means we’re creating better shots for him.</dd><dt>Fouls / TO</dt><dd>Shooting fouls drawn and turnovers.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -689,6 +768,10 @@
       <span>🏀 5-Man Lineup Offensive Production &amp; Efficiency</span>
       <span id="off-lineup-count-label" style="font-size:13px; color:#888;"></span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: lineup offence</summary>
+      <p>How each five scores on the possessions the Shot Tracker logged.</p>
+      <dl><dt>Off Poss</dt><dd>Logged offensive chances with this five on the floor.</dd><dt>PPP</dt><dd>Points per possession. About 1.00 is average in Canada West. Higher is better.</dd><dt>eFG%</dt><dd>Shooting % with threes worth 1.5 makes.</dd><dt>Paint / 3PT share</dt><dd>Where this five’s shots come from.</dd><dt>Open Shot %</dt><dd>Share of shots that were uncontested. Higher means the unit creates good looks.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -716,6 +799,10 @@
       <span>🛡️ Individual Defensive Accountability &amp; Contests</span>
       <span id="def-ind-count-label" style="font-size:13px; color:#888;"></span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: individual defence</summary>
+      <p>Credited to the player marked as guarding the shot (or who got the steal) in the Shot Tracker.</p>
+      <dl><dt>Def Poss</dt><dd>Chances where he was the defender.</dd><dt>Contest %</dt><dd>Share of those shots he contested. Higher is better.</dd><dt>Stops / Stop Rate</dt><dd>Misses and turnovers he forced, and the share of his chances that ended in a stop. Higher is better.</dd><dt>Pts Allowed</dt><dd>Points scored on him. Lower is better; compare with Def Poss, since more chances means more points.</dd><dt>Rim Stops</dt><dd>Misses he forced at the rim.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -745,6 +832,10 @@
       <span>🛡️ 5-Man Lineup Defensive Quality &amp; Stop Rates</span>
       <span id="def-lineup-count-label" style="font-size:13px; color:#888;"></span>
     </div>
+    <details class="how-to-read"><summary>📖 How to read this: lineup defence</summary>
+      <p>How each five defends on the possessions the Shot Tracker logged.</p>
+      <dl><dt>Stops / Stop Rate</dt><dd>Misses and turnovers forced, and the share of possessions that ended in a stop. Higher is better.</dd><dt>PPA</dt><dd>Points allowed per possession. About 1.00 is average in Canada West. Lower is better.</dd><dt>Contest Rate %</dt><dd>Share of their shots this five contested.</dd></dl>
+    </details>
     <div class="table-container">
       <table>
         <thead>
@@ -2622,6 +2713,175 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   let currentView = "stints";
   let currentSubFilter = "all";
 
+  /* ---------- Research tools (Dec 2026) ----------
+     activeGameId is 'ALL', one gameId, or 'SET' = the games ticked in the
+     game picker (selectedGames). rankMode: 'raw' (+/-) or 'p40' (per 40 min). */
+  let selectedGames = null;
+  let rankMode = 'raw';
+  const gpEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const gpDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)) : null; };
+  function gpWeekKey(d) { const t = gpDate(d); if (!t) return 'zz'; t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); }
+  function gpRange(list) {
+    const ds = list.map(g => gpDate(g.date)).filter(Boolean).sort((a, b) => a - b);
+    if (!ds.length) return 'No date';
+    const a = ds[0], b = ds[ds.length - 1], f = t => MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate();
+    if (+a === +b) return f(a);
+    return a.getUTCMonth() === b.getUTCMonth() ? f(a) + '–' + b.getUTCDate() : f(a) + ' – ' + f(b);
+  }
+  const isConference = g => /regular/i.test(g.gameType || '') || /regular/i.test((g.pbp && g.pbp.gameType) || '');
+  const pickerGames = () => gamesData.filter(g => g && g.gameId).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.opponent).localeCompare(String(b.opponent)));
+  function gameIsPicked(id) {
+    if (activeGameId === 'ALL') return true;
+    if (activeGameId === 'SET') return !!(selectedGames && selectedGames.has(id));
+    return id === activeGameId;
+  }
+  function setPickedGames(ids) {
+    const all = pickerGames().map(g => g.gameId);
+    const set = new Set(ids.filter(id => all.includes(id)));
+    if (set.size === all.length && all.length) { activeGameId = 'ALL'; selectedGames = null; }
+    else if (set.size === 1) { activeGameId = [...set][0]; selectedGames = set; }
+    else { activeGameId = 'SET'; selectedGames = set; }
+    if (activeReportSource !== 'combined') { activeReportSource = 'combined'; rebuildShotTrackerGames(); }
+    populateGameDropdown();
+    updateReportSourceSelect();
+    renderAllViews();
+  }
+  function toggleGamesPanel() {
+    const p = document.getElementById('games-panel'), b = document.getElementById('btn-games-panel');
+    const open = !p.classList.contains('open');
+    p.classList.toggle('open', open);
+    if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) renderGamesPanel();
+  }
+  function gpQuick(kind) {
+    const games = pickerGames();
+    let ids = [];
+    if (kind === 'all') ids = games.map(g => g.gameId);
+    else if (kind === 'conf') ids = games.filter(isConference).map(g => g.gameId);
+    else if (kind === 'pre') ids = games.filter(g => !isConference(g)).map(g => g.gameId);
+    else if (kind === 'last2') {
+      const weeks = [...new Set(games.filter(isConference).map(g => gpWeekKey(g.date)))].sort().slice(-2);
+      ids = games.filter(g => isConference(g) && weeks.includes(gpWeekKey(g.date))).map(g => g.gameId);
+    }
+    setPickedGames(ids);
+  }
+  function gpToggleGame(id, on) {
+    const cur = pickerGames().filter(g => gameIsPicked(g.gameId)).map(g => g.gameId);
+    setPickedGames(on ? cur.concat(id) : cur.filter(x => x !== id));
+  }
+  function gpToggleWeek(key, on) {
+    const games = pickerGames(), inWeek = games.filter(g => gpWeekKey(g.date) === key).map(g => g.gameId);
+    const cur = games.filter(g => gameIsPicked(g.gameId)).map(g => g.gameId).filter(id => !inWeek.includes(id));
+    setPickedGames(on ? cur.concat(inWeek) : cur);
+  }
+  function renderGamesPanel() {
+    const p = document.getElementById('games-panel');
+    if (!p || !p.classList.contains('open')) return;
+    const games = pickerGames(), weeks = {};
+    games.forEach(g => { (weeks[gpWeekKey(g.date)] = weeks[gpWeekKey(g.date)] || []).push(g); });
+    const picked = games.filter(g => gameIsPicked(g.gameId)).length;
+    const res = g => { const s = g.score || (g.pbp && g.pbp.score); return s ? (s.us > s.them ? 'W ' : s.us < s.them ? 'L ' : 'T ') + s.us + '–' + s.them : ''; };
+    p.innerHTML = '<div class="gp-quick">' +
+      '<button type="button" class="pill-filter-btn" onclick="gpQuick(\'all\')">All games</button>' +
+      '<button type="button" class="pill-filter-btn" onclick="gpQuick(\'conf\')">Conference only</button>' +
+      '<button type="button" class="pill-filter-btn" onclick="gpQuick(\'pre\')">Preseason / other</button>' +
+      '<button type="button" class="pill-filter-btn" onclick="gpQuick(\'last2\')">Last 2 weekends</button>' +
+      '<button type="button" class="pill-filter-btn" onclick="gpQuick(\'none\')">Clear</button>' +
+      '<span class="gp-count">' + picked + ' of ' + games.length + ' games picked</span></div>' +
+      '<div class="gp-weeks">' + Object.keys(weeks).sort().map(k => {
+        const list = weeks[k], on = list.filter(g => gameIsPicked(g.gameId)).length;
+        return '<div class="gp-week"><label class="gp-wk"><input type="checkbox" data-week="' + gpEsc(k) + '"' + (on === list.length ? ' checked' : '') + (on && on < list.length ? ' data-partial="1"' : '') + '> Week of ' + gpEsc(gpRange(list)) + '</label>' +
+          list.map(g => { const t = gpDate(g.date);
+            return '<label class="gp-game"><input type="checkbox" data-game="' + gpEsc(g.gameId) + '"' + (gameIsPicked(g.gameId) ? ' checked' : '') + '> ' +
+              gpEsc((t ? DAYS[t.getUTCDay()] + ' ' + MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate() + ' · ' : '') + (g.opponent || 'Opponent')) +
+              '<span class="gp-res">' + gpEsc(res(g)) + '</span></label>'; }).join('') + '</div>';
+      }).join('') + '</div>';
+    p.querySelectorAll('input[data-partial]').forEach(i => { i.indeterminate = true; });
+    p.querySelectorAll('input[data-game]').forEach(i => { i.onchange = () => gpToggleGame(i.getAttribute('data-game'), i.checked); });
+    p.querySelectorAll('input[data-week]').forEach(i => { i.onchange = () => gpToggleWeek(i.getAttribute('data-week'), i.checked); });
+  }
+  function setRankMode(m) {
+    rankMode = m;
+    document.getElementById('rank-raw').classList.toggle('on', m === 'raw');
+    document.getElementById('rank-p40').classList.toggle('on', m === 'p40');
+    ['tbody-aggregated', 'tbody-players', 'tbody-duos', 'tbody-trios'].forEach(id => { delete sortState[id]; });
+    renderAllViews();
+  }
+
+  /* Minutes, per-40 and ranking shared by the 5-man, player, duo and trio tables.
+     Only play-by-play stints carry a clock (secs); others count for stints and net only. */
+  const stintTimed = s => typeof s.secs === 'number' && s.secs > 0;
+  function addStint(o, s) { o.stints++; o.net += s.net; if (stintTimed(s)) { o.secs += s.secs; o.tnet += s.net; } }
+  const per40 = o => (o.secs > 0 ? 40 * o.tnet / (o.secs / 60) : null);
+  const minCut = () => +((document.getElementById('min-minutes') || {}).value || 0);
+  function rankRows(list) {
+    const cut = minCut();
+    const l = cut ? list.filter(o => o.secs / 60 >= cut) : list.slice();
+    return l.sort(rankMode === 'p40'
+      ? (a, b) => ((per40(b) == null ? -1e9 : per40(b)) - (per40(a) == null ? -1e9 : per40(a))) || b.net - a.net
+      : (a, b) => b.net - a.net || (per40(b) || 0) - (per40(a) || 0));
+  }
+  function netCell(v, dec) {
+    if (v == null) return '<span style="color:#666">—</span>';
+    const n = dec ? Math.round(v * 10) / 10 : v, t = (n > 0 ? '+' : '') + (dec ? n.toFixed(1) : n);
+    return n > 0 ? '<span class="badge-pos">' + t + '</span>' : n < 0 ? '<span class="badge-neg">' + t + '</span>' : '<span class="badge-zero">' + t + '</span>';
+  }
+  function minCell(o) {
+    if (!o.secs) return '<span style="color:#666">—</span>';
+    const m = o.secs / 60;
+    return m.toFixed(1) + (m < 10 ? '<span class="ss-tag">small sample</span>' : '');
+  }
+  const smallRow = o => (o.secs > 0 && o.secs / 60 < 10 ? ' class="small-sample"' : '');
+
+  /* Click a column header to sort its table high-to-low, then low-to-high.
+     Works on the rows already drawn, so every table gets it; the Rank column
+     is renumbered to the new order. */
+  const sortState = {};
+  function cellSortValue(td) {
+    const t = (td.textContent || '').replace(/[\u2212\u2013]/g, '-').trim();
+    if (!t || t === '—' || t === '-') return null;
+    const m = t.replace(/^#/, '').replace(/^Year\s+/i, '').match(/^([+-]?\d+(?:\.\d+)?)/);
+    return m ? +m[1] : t.toLowerCase();
+  }
+  function applySort(tbody) {
+    const st = sortState[tbody.id];
+    const table = tbody.closest('table');
+    const ths = table ? [...table.querySelectorAll('thead th')] : [];
+    ths.forEach((th, i) => { th.classList.toggle('sort-asc', !!st && st.col === i && st.dir === 'asc'); th.classList.toggle('sort-desc', !!st && st.col === i && st.dir === 'desc'); });
+    if (!st) return;
+    const rows = [...tbody.rows].filter(r => r.cells.length > st.col);
+    rows.sort((a, b) => {
+      const x = cellSortValue(a.cells[st.col]), y = cellSortValue(b.cells[st.col]);
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+      return st.dir === 'asc' ? c : -c;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+    if (ths[0] && /^(rank|#)$/i.test(ths[0].textContent.trim())) [...tbody.rows].forEach((r, i) => { if (r.cells[0]) r.cells[0].innerHTML = '<strong>#' + (i + 1) + '</strong>'; });
+  }
+  function setupSortableHeaders() {
+    document.querySelectorAll('[id^="view-"] table').forEach(table => {
+      const tbody = table.querySelector('tbody[id]');
+      if (!tbody) return;
+      table.querySelectorAll('thead th').forEach((th, i) => {
+        if (i === 0 && /^(rank|#)$/i.test(th.textContent.trim())) return;
+        th.classList.add('sortable');
+        th.setAttribute('role', 'button');
+        th.title = 'Sort by ' + th.textContent.trim();
+        th.addEventListener('click', () => {
+          const cur = sortState[tbody.id];
+          const firstVal = tbody.rows[0] && tbody.rows[0].cells[i] ? cellSortValue(tbody.rows[0].cells[i]) : 0;
+          const first = typeof firstVal === 'string' ? 'asc' : 'desc';
+          sortState[tbody.id] = { col: i, dir: cur && cur.col === i ? (cur.dir === 'desc' ? 'asc' : 'desc') : first };
+          applySort(tbody);
+        });
+      });
+    });
+  }
+  function reapplySorts() { Object.keys(sortState).forEach(id => { const tb = document.getElementById(id); if (tb) applySort(tb); }); }
+
   /* ============================================================
      Shot Tracker reports → Combined Team Report
      Every tracker (phone) saves its own report, so simultaneous trackers
@@ -2751,6 +3011,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   }
 
   function initApp() {
+    setupSortableHeaders();
     loadDeletedGames();
     ingestShotTrackerLocalGames();
     loadTacticalEvents();
@@ -2885,7 +3146,15 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       }
     });
 
-    if (activeGameId !== 'ALL' && !gamesData.some(g => g.gameId === activeGameId)) activeGameId = 'ALL';
+    if (activeGameId === 'SET') {
+      const ids = new Set(gamesData.map(g => g.gameId));
+      selectedGames = new Set([...(selectedGames || [])].filter(id => ids.has(id)));
+    } else if (activeGameId !== 'ALL' && !gamesData.some(g => g.gameId === activeGameId)) activeGameId = 'ALL';
+    if (activeGameId === 'SET') {
+      const o = document.createElement('option');
+      o.value = 'SET'; o.textContent = '🎯 Picked games (' + selectedGames.size + ')'; o.selected = true;
+      dropdown.appendChild(o);
+    }
 
     gamesData.forEach(g => {
       const opt = document.createElement('option');
@@ -2900,17 +3169,21 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
 
     const delBtn = document.getElementById('btn-delete-game');
     if (delBtn) {
-      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' ? 'inline-block' : 'none';
+      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' && activeGameId !== 'SET' ? 'inline-block' : 'none';
     }
+    renderGamesPanel();
   }
 
   function onGameSelectChange(val) {
+    if (val === 'SET') return;
     activeGameId = val;
+    selectedGames = val === 'ALL' ? null : new Set([val]);
+    renderGamesPanel();
     if (activeReportSource !== 'combined') { activeReportSource = 'combined'; rebuildShotTrackerGames(); }
     updateReportSourceSelect();
     const delBtn = document.getElementById('btn-delete-game');
     if (delBtn) {
-      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' ? 'inline-block' : 'none';
+      delBtn.style.display = canDeleteGames() && activeGameId !== 'ALL' && activeGameId !== 'SET' ? 'inline-block' : 'none';
     }
     renderAllViews();
   }
@@ -2999,6 +3272,9 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   }
 
   function getActiveStints() {
+    if (activeGameId === 'SET') {
+      return gamesData.filter(g => g && selectedGames && selectedGames.has(g.gameId)).reduce((a, g) => a.concat(g.stints || []), []);
+    }
     if (activeGameId === 'ALL') {
       let allStints = [];
       gamesData.forEach(g => {
@@ -3019,12 +3295,14 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   function getActiveOffenseEvents() {
     const all = offenseEvents.filter(ev => !isShadowedSt(ev)).concat(stOffEvents);
     if (activeGameId === 'ALL') return all;
+    if (activeGameId === 'SET') return all.filter(ev => ev.gameId && selectedGames && selectedGames.has(ev.gameId));
     return all.filter(ev => ev.gameId === activeGameId || !ev.gameId);
   }
 
   function getActiveDefenseEvents() {
     const all = defenseEvents.filter(ev => !isShadowedSt(ev)).concat(stDefEvents);
     if (activeGameId === 'ALL') return all;
+    if (activeGameId === 'SET') return all.filter(ev => ev.gameId && selectedGames && selectedGames.has(ev.gameId));
     return all.filter(ev => ev.gameId === activeGameId || !ev.gameId);
   }
 
@@ -3039,6 +3317,8 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   function switchView(viewName) {
     currentView = viewName;
     const views = ['stints', 'aggregated', 'players', 'duos', 'trios', 'offense-ind', 'offense-lineup', 'defense-ind', 'defense-lineup', 'event-log'];
+    const rc = document.getElementById('rank-controls');
+    if (rc) rc.classList.toggle('show', ['aggregated', 'players', 'duos', 'trios'].includes(viewName));
     views.forEach(v => {
       const el = document.getElementById('view-' + v);
       if (el) el.style.display = (v === viewName) ? 'block' : 'none';
@@ -3072,8 +3352,16 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       s.vetCount = countVeterans(s.players);
     });
 
+    // Quarter pills also filter stints (play-by-play stints know their quarter)
+    if (/^Q[1-4]$/.test(currentSubFilter)) stints = stints.filter(s => s.quarter === +currentSubFilter.slice(1));
+
     // Update Game Banner UI
-    if (activeGameId === 'ALL') {
+    if (activeGameId === 'SET') {
+      const picked = pickerGames().filter(g => selectedGames.has(g.gameId));
+      document.getElementById('active-game-title').textContent = picked.length ? 'Picked games: ' + picked.length + (picked.length === 1 ? ' game' : ' games') : 'No games picked';
+      document.getElementById('active-game-sub').textContent = (picked.length ? gpRange(picked) + ' • ' + picked.map(g => g.opponent).filter((v, i, a) => a.indexOf(v) === i).join(', ') + ' • ' : 'Tick games in 🎯 Pick games / weeks • ') + stints.length + ' Stints • ' + (curOffEvents.length + curDefEvents.length) + ' Tactical Events';
+      document.getElementById('game-type-badge').textContent = 'Custom Mix';
+    } else if (activeGameId === 'ALL') {
       document.getElementById('active-game-title').textContent = "All Season Games (Cumulative Database Analytics)";
       document.getElementById('active-game-sub').textContent = `Total ${gamesData.length} Games • ${stints.length} Tracked Stints • ${curOffEvents.length + curDefEvents.length} Tactical Events`;
       document.getElementById('game-type-badge').textContent = "Season Totals";
@@ -3113,6 +3401,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     renderDefenseIndividualTable(curDefEvents, searchQ);
     renderDefenseLineupTable(curDefEvents, searchQ);
     renderTacticalEventLogTable(curOffEvents, curDefEvents, searchQ);
+    reapplySorts();
   }
 
   /* The four lineup cards at the top count the game picked (or all games):
@@ -3131,7 +3420,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     });
     const unitList = Object.values(units), playerList = Object.entries(players);
     set('card-total-stints', stints.length + ' Stints');
-    set('card-total-stints-sub', activeGameId === 'ALL' ? 'All games combined' : 'In this game');
+    set('card-total-stints-sub', activeGameId === 'ALL' ? 'All games combined' : activeGameId === 'SET' ? 'In the picked games' : 'In this game');
     set('card-unique-lineups', unitList.length + ' Units');
     const topU = unitList.sort((a, b) => b.net - a.net || b.n - a.n)[0];
     set('card-top-lineup', topU ? sign(topU.net) + ' Net' : '—');
@@ -3177,181 +3466,142 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   function renderAggregatedTable(stints) {
     const tbody = document.getElementById('tbody-aggregated');
     const aggMap = {};
-
     stints.forEach(s => {
       const key = s.players.slice().sort().join(' | ');
-      if (!aggMap[key]) {
-        aggMap[key] = {
-          players: s.players.slice().sort(),
-          stintIds: [],
-          totalNet: 0,
-          vetCount: s.vetCount
-        };
-      }
-      aggMap[key].stintIds.push(s.id || '?');
-      aggMap[key].totalNet += s.net;
+      const o = aggMap[key] || (aggMap[key] = { players: s.players.slice().sort(), stintIds: [], stints: 0, net: 0, secs: 0, tnet: 0, vetCount: s.vetCount });
+      o.stintIds.push(s.id || '?');
+      addStint(o, s);
     });
-
-    const list = Object.values(aggMap).sort((a,b) => b.totalNet - a.totalNet);
-
+    const list = rankRows(Object.values(aggMap));
     tbody.innerHTML = list.map((item, idx) => {
-      const netBadge = item.totalNet > 0 
-        ? `<span class="badge-pos">+${item.totalNet}</span>`
-        : item.totalNet < 0 
-          ? `<span class="badge-neg">${item.totalNet}</span>`
-          : `<span class="badge-zero">0</span>`;
-
       const expBadge = item.vetCount >= 4
         ? `<span style="color:#2ecc71; font-weight:800; font-size:11px;">🛡️ ${item.vetCount}/5 Vets</span>`
         : `<span style="color:#e74c3c; font-weight:700; font-size:11px;">⚠️ ${item.vetCount}/5 Vets</span>`;
-
       const playerPills = item.players.map(p => {
         const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
-        return `<span class="player-pill ${isVet ? 'vet' : ''}">${p}</span>`;
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
       }).join('');
-
-      return `<tr>
+      return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
         <td>${expBadge}</td>
         <td>${playerPills}</td>
-        <td style="text-align:center; font-weight:bold;">${item.stintIds.length}</td>
-        <td style="text-align:center; color:#aaa;">#${item.stintIds.join(', #')}</td>
-        <td style="text-align:center;">${netBadge}</td>
+        <td style="text-align:center; font-weight:bold;">${item.stints}</td>
+        <td style="text-align:center;">${minCell(item)}</td>
+        <td style="text-align:center;">${netCell(item.net)}</td>
+        <td style="text-align:center;">${netCell(per40(item), true)}</td>
+        <td style="text-align:center; color:#aaa; font-size:12px;">${item.stintIds.some(x => x !== '?') ? '#' + item.stintIds.join(', #') : '—'}</td>
       </tr>`;
     }).join('');
   }
+
 
   /* RENDER VIEW 3: DUOS */
   function renderDuosTable(stints) {
     const tbody = document.getElementById('tbody-duos');
-    const duoMap = {};
-
+    const map = {};
+    const combos = (arr, k, start, pick, out) => {
+      if (pick.length === k) { out.push(pick.slice()); return out; }
+      for (let i = start; i < arr.length; i++) { pick.push(arr[i]); combos(arr, k, i + 1, pick, out); pick.pop(); }
+      return out;
+    };
     stints.forEach(s => {
-      const sorted = s.players.slice().sort();
-      for (let i = 0; i < sorted.length; i++) {
-        for (let j = i + 1; j < sorted.length; j++) {
-          const key = sorted[i] + ' + ' + sorted[j];
-          if (!duoMap[key]) duoMap[key] = { p1: sorted[i], p2: sorted[j], stints: 0, net: 0 };
-          duoMap[key].stints += 1;
-          duoMap[key].net += s.net;
-        }
-      }
+      combos(s.players.slice().sort(), 2, 0, [], []).forEach(c => {
+        const key = c.join(' + ');
+        addStint(map[key] || (map[key] = { players: c, stints: 0, net: 0, secs: 0, tnet: 0 }), s);
+      });
     });
-
-    const list = Object.values(duoMap).sort((a,b) => b.net - a.net);
-
+    const list = rankRows(Object.values(map));
     tbody.innerHTML = list.map((item, idx) => {
-      const avg = (item.net / item.stints).toFixed(2);
-      const netBadge = item.net > 0 
-        ? `<span class="badge-pos">+${item.net}</span>`
-        : item.net < 0 
-          ? `<span class="badge-neg">${item.net}</span>`
-          : `<span class="badge-zero">0</span>`;
-
-      const p1Vet = PLAYER_EXPERIENCE[item.p1] && PLAYER_EXPERIENCE[item.p1].exp;
-      const p2Vet = PLAYER_EXPERIENCE[item.p2] && PLAYER_EXPERIENCE[item.p2].exp;
-
-      return `<tr>
+      const pills = item.players.map(p => {
+        const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
+      }).join(' <span style="color:var(--mac-tan); font-weight:bold;">+</span> ');
+      return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
-        <td>
-          <span class="player-pill ${p1Vet ? 'vet' : ''}">${item.p1}</span>
-          <span style="color:var(--mac-tan); font-weight:bold;">+</span>
-          <span class="player-pill ${p2Vet ? 'vet' : ''}">${item.p2}</span>
-        </td>
+        <td>${pills}</td>
         <td style="text-align:center; font-weight:bold;">${item.stints}</td>
-        <td style="text-align:center;">${netBadge}</td>
-        <td style="text-align:center; color:#aaa;">${avg > 0 ? '+' : ''}${avg}</td>
+        <td style="text-align:center;">${minCell(item)}</td>
+        <td style="text-align:center;">${netCell(item.net)}</td>
+        <td style="text-align:center;">${netCell(per40(item), true)}</td>
       </tr>`;
     }).join('');
   }
+
 
   /* RENDER VIEW 4: TRIOS */
   function renderTriosTable(stints) {
     const tbody = document.getElementById('tbody-trios');
-    const trioMap = {};
-
+    const map = {};
+    const combos = (arr, k, start, pick, out) => {
+      if (pick.length === k) { out.push(pick.slice()); return out; }
+      for (let i = start; i < arr.length; i++) { pick.push(arr[i]); combos(arr, k, i + 1, pick, out); pick.pop(); }
+      return out;
+    };
     stints.forEach(s => {
-      const sorted = s.players.slice().sort();
-      for (let i = 0; i < sorted.length; i++) {
-        for (let j = i + 1; j < sorted.length; j++) {
-          for (let k = j + 1; k < sorted.length; k++) {
-            const key = sorted[i] + ' + ' + sorted[j] + ' + ' + sorted[k];
-            if (!trioMap[key]) trioMap[key] = { players: [sorted[i], sorted[j], sorted[k]], stints: 0, net: 0 };
-            trioMap[key].stints += 1;
-            trioMap[key].net += s.net;
-          }
-        }
-      }
+      combos(s.players.slice().sort(), 3, 0, [], []).forEach(c => {
+        const key = c.join(' + ');
+        addStint(map[key] || (map[key] = { players: c, stints: 0, net: 0, secs: 0, tnet: 0 }), s);
+      });
     });
-
-    const list = Object.values(trioMap).sort((a,b) => b.net - a.net);
-
+    const list = rankRows(Object.values(map));
     tbody.innerHTML = list.map((item, idx) => {
-      const avg = (item.net / item.stints).toFixed(2);
-      const netBadge = item.net > 0 
-        ? `<span class="badge-pos">+${item.net}</span>`
-        : item.net < 0 
-          ? `<span class="badge-neg">${item.net}</span>`
-          : `<span class="badge-zero">0</span>`;
-
-      const playerPills = item.players.map(p => {
+      const pills = item.players.map(p => {
         const isVet = PLAYER_EXPERIENCE[p] && PLAYER_EXPERIENCE[p].exp;
-        return `<span class="player-pill ${isVet ? 'vet' : ''}">${p}</span>`;
-      }).join(' ');
-
-      return `<tr>
+        return `<span class="player-pill ${isVet ? 'vet' : ''}">${gpEsc(p)}</span>`;
+      }).join(' <span style="color:var(--mac-tan); font-weight:bold;">+</span> ');
+      return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
-        <td>${playerPills}</td>
+        <td>${pills}</td>
         <td style="text-align:center; font-weight:bold;">${item.stints}</td>
-        <td style="text-align:center;">${netBadge}</td>
-        <td style="text-align:center; color:#aaa;">${avg > 0 ? '+' : ''}${avg}</td>
+        <td style="text-align:center;">${minCell(item)}</td>
+        <td style="text-align:center;">${netCell(item.net)}</td>
+        <td style="text-align:center;">${netCell(per40(item), true)}</td>
       </tr>`;
     }).join('');
   }
+
 
   /* RENDER VIEW 5: INDIVIDUAL PLAYER +/- */
   function renderPlayersTable(stints) {
     const tbody = document.getElementById('tbody-players');
     const pMap = {};
-
     Object.keys(PLAYER_EXPERIENCE).forEach(p => {
-      pMap[p] = { name: p, stints: 0, net: 0, info: PLAYER_EXPERIENCE[p] };
+      pMap[p] = { name: p, stints: 0, net: 0, secs: 0, tnet: 0, info: PLAYER_EXPERIENCE[p] };
     });
-
+    let teamSecs = 0, teamNet = 0;
     stints.forEach(s => {
+      if (stintTimed(s)) { teamSecs += s.secs; teamNet += s.net; }
       s.players.forEach(p => {
-        if (!pMap[p]) {
-          pMap[p] = { name: p, stints: 0, net: 0, info: { year: '?', exp: false, pos: 'G' } };
-        }
-        pMap[p].stints += 1;
-        pMap[p].net += s.net;
+        if (!pMap[p]) pMap[p] = { name: p, stints: 0, net: 0, secs: 0, tnet: 0, info: { year: '?', exp: false, pos: 'G' } };
+        addStint(pMap[p], s);
       });
     });
-
-    const list = Object.values(pMap).sort((a,b) => b.net - a.net);
-
+    // On/Off: team net per 40 with him on, minus with him off (timed stints only)
+    const onOff = o => {
+      const offSecs = teamSecs - o.secs;
+      if (!o.secs || offSecs <= 0) return null;
+      return per40(o) - 40 * (teamNet - o.tnet) / (offSecs / 60);
+    };
+    const list = rankRows(Object.values(pMap).filter(o => o.stints > 0 || !minCut()));
     tbody.innerHTML = list.map((item, idx) => {
-      const netBadge = item.net > 0 
-        ? `<span class="badge-pos">+${item.net}</span>`
-        : item.net < 0 
-          ? `<span class="badge-neg">${item.net}</span>`
-          : `<span class="badge-zero">0</span>`;
-
-      const expBadge = item.info.exp 
+      const expBadge = item.info.exp
         ? `<span style="color:#2ecc71; font-weight:700;">🛡️ Year ${item.info.year} Veteran</span>`
         : `<span style="color:#aaa;">Year ${item.info.year} Developing</span>`;
-
-      return `<tr>
+      return `<tr${smallRow(item)}>
         <td><strong>#${idx + 1}</strong></td>
-        <td><strong style="color:#fff;">${item.name}</strong></td>
+        <td><strong style="color:#fff;">${gpEsc(item.name)}</strong></td>
         <td><span style="color:var(--mac-tan); font-weight:700;">${item.info.pos || 'G'}</span></td>
         <td>Year ${item.info.year}</td>
         <td style="text-align:center;">${expBadge}</td>
         <td style="text-align:center; font-weight:bold;">${item.stints}</td>
-        <td style="text-align:center;">${netBadge}</td>
+        <td style="text-align:center;">${minCell(item)}</td>
+        <td style="text-align:center;">${netCell(item.net)}</td>
+        <td style="text-align:center;">${netCell(per40(item), true)}</td>
+        <td style="text-align:center;">${netCell(onOff(item), true)}</td>
       </tr>`;
     }).join('');
   }
+
 
   /* RENDER VIEW 6: INDIVIDUAL OFFENSE */
   function renderOffenseIndividualTable(events, searchQ) {

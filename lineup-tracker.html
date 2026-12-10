@@ -2538,6 +2538,15 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       localStorage.setItem('macewan_st_reports', JSON.stringify(local));
     } catch (e) {}
   }
+  /* MacEwan plays one game a day: once a day has a play-by-play lineup, older
+     hand-logged lineups saved for that day (Lineup Logger copies kept on phones
+     and laptops) are dropped so the game isn't counted twice. */
+  function dropReplacedByPbp() {
+    const days = new Set(gamesData.filter(g => g && (g.source === 'pbp' || g.pbp)).map(g => g.date));
+    if (!days.size) return;
+    gamesData = gamesData.filter(g => !g || g.source === 'pbp' || g.pbp || g.source === 'shot-tracker' || !days.has(g.date));
+  }
+
   function loadDeletedGames() {
     return fetch('/.netlify/functions/delete-game', { cache: 'no-store' })
       .then(r => r.json())
@@ -2688,6 +2697,17 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
         stints: stints
       };
       const idx = gamesData.findIndex(g => g.gameId === gid);
+      /* A lineup built from the official play-by-play (source 'pbp', saved in
+         macewan_lineup_games under the same gameId) is more complete than the
+         phones' lineups, so its stints win; the shots still come from the phones. */
+      const prior = idx >= 0 ? gamesData[idx] : null;
+      const pbp = prior && (prior.source === 'pbp' ? prior : prior.pbp);
+      if (pbp) {
+        game.pbp = pbp;
+        game.stints = pbp.stints || [];
+        game.gameType = pbp.gameType || game.gameType;
+        game.location = pbp.location + ' · shots: ' + label;
+      }
       if (idx >= 0) gamesData[idx] = game; else gamesData.push(game);
     });
   }
@@ -2847,6 +2867,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     const dropdown = document.getElementById('game-select-dropdown');
     dropdown.innerHTML = '<option value="ALL">🏀 ALL GAMES (Cumulative Season)</option>';
     pruneDeletedGames();
+    dropReplacedByPbp();
 
     // Auto-discover games from tactical events that might not be in gamesData yet
     const knownIds = new Set(gamesData.map(g => g.gameId));
@@ -2869,7 +2890,9 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     gamesData.forEach(g => {
       const opt = document.createElement('option');
       opt.value = g.gameId;
-      const tag = g.source === 'shot-tracker' ? ' [🎯 Shot Tracker]' : '';
+      const tag = g.pbp ? ' [📋 Play-by-play + 🎯 Shot Tracker]'
+        : g.source === 'pbp' ? ' [📋 Play-by-play]'
+        : g.source === 'shot-tracker' ? ' [🎯 Shot Tracker]' : '';
       opt.textContent = `🗓 ${g.date} — vs. ${g.opponent}${tag}`;
       if (g.gameId === activeGameId) opt.selected = true;
       dropdown.appendChild(opt);

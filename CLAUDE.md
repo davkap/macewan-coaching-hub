@@ -175,6 +175,16 @@ CSS `.fz-tbl` / `.fz-nN`), and once the header row leaves the screen a copy is p
 (`pillName`, `.pill-fn`). "📊 Make chart" on every view
 (`openChart` / `drawChart`) turns the table as shown (games picked, quarter, minimum minutes, search, sort) into a
 bar chart picture to download, share or show full screen to players; it reads the drawn rows, so new views get it free.
+Shot Profile tab (David, Dec 2026): what each lineup takes ("Our shots") and allows ("Shots we allow") from the official
+Sidearm play-by-play, for the games ticked in the picker: rim (LAYUP/DUNK/TIPIN), other paint (scorer's "in the paint"),
+mid, 3PT and untyped shots with FG%, eFG%, FT rate, TO%, OREB%, 2nd-chance / fast-break / off-turnover points per 100.
+"Show" buttons pick the group: On / off for 1–2 players (default Igbinyemi + Ampofo), or a lineup size (Players, Duos,
+Trios, 4-man, 5-man: every group of that size that shared the floor); "Must include" player chips keep only groups with all
+ticked players. Rank is only the row order (minutes by default; header taps re-rank), explained above the table. `pbp-shots.js`
+(`GriffinShots.compute`, pure, works on `GriffinPBP.parseDoc` output) credits free throws to the five on the floor when
+the FOUL was called (subs before/between free throws don't move the points). Links per game: `SHOT_LINKS` in
+`lineup-tracker.html` (by date), overridden by Blobs key `pbp_links`; pages are read through `pbp-fetch`, or a saved page
+can be uploaded; results are shared in Blobs key `pbp_shot_data` (by url; bump `GriffinShots.VERSION` to re-read).
 
 ### Play-by-play import and film review (Nov 2026)
 

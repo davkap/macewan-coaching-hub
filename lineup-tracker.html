@@ -458,6 +458,18 @@
       .fz-tbl.fz-n2 :is(th,td):nth-child(2), .fz-tbl.fz-n3 :is(th,td):nth-child(3), .fz-tbl.fz-n4 :is(th,td):nth-child(4) { min-width:170px; max-width:55vw; white-space:normal; }
     }
 
+    /* Shot profile */
+    .shot-controls { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; margin:0 0 10px; font-size:12px; color:var(--mac-tan); font-weight:700; }
+    .shot-controls label { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .shot-controls .select-dropdown { padding:7px 10px; font-size:12.5px; max-width:100%; }
+    .shots-status { font-size:13px; color:#bbb; margin:0 0 10px; }
+    .shots-status .sg-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px 0; border-top:1px solid var(--border-color); }
+    .shots-status .sg-row input[type=url] { flex:1 1 260px; min-width:0; background:#0e1016; color:#eee; border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; font:inherit; font-size:12.5px; }
+    .shots-status .sg-row button, .shots-status .sg-row label.up { background:#222634; color:#eee; border:1px solid var(--border-color); border-radius:8px; padding:8px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+    .shots-status .ok { color:var(--pos-green); }
+    .shots-status .bad { color:var(--neg-red); }
+    tr.team-row td { background:rgba(209,173,125,.08); font-weight:700; }
+
     /* Chart maker */
     .chart-btn { background:var(--mac-maroon); color:#fff; border:0; border-radius:8px; padding:8px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
     .chart-modal { display:none; position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.88); overflow:auto; padding:16px; }
@@ -616,6 +628,7 @@
       <button class="tab-btn" id="tab-offense-lineup" onclick="switchView('offense-lineup')">🏀 Lineup Offense</button>
       <button class="tab-btn" id="tab-defense-ind" onclick="switchView('defense-ind')">🛡️ Individual Defense</button>
       <button class="tab-btn" id="tab-defense-lineup" onclick="switchView('defense-lineup')">🛡️ Lineup Defense</button>
+      <button class="tab-btn" id="tab-shots" onclick="switchView('shots')">🎯 Shot Profile</button>
       <button class="tab-btn" id="tab-event-log" onclick="switchView('event-log')">📜 Tactical Event Log</button>
     </div>
 
@@ -910,6 +923,78 @@
     </div>
   </div>
 
+  <!-- VIEW 11: Shot Profile by lineup, from the official play-by-play (David, Dec 2026) -->
+  <div id="view-shots" style="display:none;">
+    <div class="section-title">
+      <span>🎯 Shot Profile by Lineup (Official Play-by-Play)</span>
+      <span id="shots-count-label" style="font-size:13px; color:#888;"></span>
+    </div>
+    <div class="shot-controls">
+      <span class="seg"><button type="button" id="shots-side-o" class="on" onclick="setShotSide('o')">🏀 Our shots</button><button type="button" id="shots-side-d" onclick="setShotSide('d')">🛡️ Shots we allow</button></span>
+      <label>Group by
+        <select id="shots-group" class="select-dropdown" onchange="renderShotProfile()">
+          <option value="onoff">On / off for 1–2 players</option>
+          <option value="units">5-man units</option>
+          <option value="players">Each player (on the floor)</option>
+        </select>
+      </label>
+      <label class="shots-onoff">Player A <select id="shots-pa" class="select-dropdown" onchange="renderShotProfile()"></select></label>
+      <label class="shots-onoff">Player B <select id="shots-pb" class="select-dropdown" onchange="renderShotProfile()"></select></label>
+      <label>Minimum minutes
+        <select id="shots-min" class="select-dropdown" onchange="renderShotProfile()">
+          <option value="0">Any</option><option value="5">5+</option><option value="10" selected>10+</option><option value="20">20+</option><option value="40">40+</option>
+        </select>
+      </label>
+    </div>
+    <div id="shots-status" class="shots-status"></div>
+    <details class="how-to-read"><summary>📖 How to read this: shot profile</summary>
+      <p>Every shot, free throw, turnover and rebound in the official play-by-play, credited to the five Griffins on the floor. "Our shots" is what each group takes on offence; "Shots we allow" is what the other team gets against it. Uses the games ticked in 🎯 Pick games / weeks.</p>
+      <dl>
+        <dt>Pts per 100</dt><dd>Points scored (our shots) or allowed (shots we allow) per 100 possessions.</dd>
+        <dt>eFG%</dt><dd>Field goal % with threes worth 1.5 makes. The best single number for shot quality and shot-making.</dd>
+        <dt>Rim</dt><dd>Layups, dunks and tip-ins: "% of shots" is how much of the shot diet they are, "FG%" how many go in.</dd>
+        <dt>Paint</dt><dd>Other shots the scorer marked "in the paint" (hooks, short jumpers, floaters).</dd>
+        <dt>Mid</dt><dd>Jumpers outside the paint and inside the arc.</dd>
+        <dt>3PT</dt><dd>Threes: share of shots and 3P%.</dd>
+        <dt>Type ?</dt><dd>Shots the scorer wrote without a type (Winnipeg's scorer, Nov 2026). Kept apart so they don't skew the rest.</dd>
+        <dt>FT rate</dt><dd>Free throw attempts per 100 shots: how often a group gets to (or sends the other team to) the line. Free throws count for the five on the floor when the foul was called, even if subs came in before the shots.</dd>
+        <dt>TO%</dt><dd>Turnovers per 100 possessions (ours on offence, theirs on defence: high is good on defence).</dd>
+        <dt>OREB%</dt><dd>Share of missed shots the shooting team got back. On "Shots we allow" it is the other team's offensive rebounding against us (low is good).</dd>
+        <dt>2nd ch / Fast br / Off TO</dt><dd>Second-chance, fast-break and points-off-turnover points per 100 possessions, from the scorer's notes.</dd>
+        <dt>Small samples</dt><dd>A few minutes is only a handful of shots: read the shot mix of a 10-minute group as a hint for film, not a verdict.</dd>
+      </dl>
+    </details>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Lineup / group</th>
+            <th style="text-align:center;">Min</th>
+            <th style="text-align:center;">Pts per 100</th>
+            <th style="text-align:center;">eFG%</th>
+            <th style="text-align:center;">Rim % of shots</th>
+            <th style="text-align:center;">Rim FG%</th>
+            <th style="text-align:center;">Paint % of shots</th>
+            <th style="text-align:center;">Paint FG%</th>
+            <th style="text-align:center;">Mid % of shots</th>
+            <th style="text-align:center;">Mid FG%</th>
+            <th style="text-align:center;">3PT % of shots</th>
+            <th style="text-align:center;">3P%</th>
+            <th style="text-align:center;">Type ? % of shots</th>
+            <th style="text-align:center;">FT rate</th>
+            <th style="text-align:center;">TO%</th>
+            <th style="text-align:center;">OREB%</th>
+            <th style="text-align:center;">2nd ch per 100</th>
+            <th style="text-align:center;">Fast br per 100</th>
+            <th style="text-align:center;">Off TO per 100</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-shots"></tbody>
+      </table>
+    </div>
+  </div>
+
   <!-- VIEW 10: Master Tactical Event Log (Offense & Defense Play-by-Play) -->
   <div id="view-event-log" style="display:none;">
     <div class="section-title">
@@ -1005,6 +1090,8 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
   </div>
 </div>
 
+<script src="pbp-import.js"></script>
+<script src="pbp-shots.js"></script>
 <script>
   const PLAYER_EXPERIENCE = {
   "Elisha Ampofo": {
@@ -3353,6 +3440,197 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       }).catch(() => {});
   }
 
+  /* ============================================================
+     Shot Profile (David, Dec 2026): what each lineup takes and allows, from the
+     official Sidearm play-by-play (pbp-import.js reads it, pbp-shots.js counts it).
+     Links: SHOT_LINKS below, overridden by the Blobs key `pbp_links` ({ date: url }).
+     Results are shared through the Blobs key `pbp_shot_data` ({ url: result }) so
+     each game is read from the school site only once.
+     ============================================================ */
+  const SHOT_LINKS = {
+    '2026-10-30': 'https://mrucougars.com/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/3142',
+    '2026-10-31': 'https://mrucougars.com/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/3143',
+    '2026-11-13': 'https://gobobcats.ca/sports/mens-basketball/stats/2026-2027/macewan-university/boxscore/3859',
+    '2026-11-14': 'https://gobobcats.ca/sports/mens-basketball/stats/2026-2027/macewan-university/boxscore/3860',
+    '2026-11-20': 'https://gothunderbirds.ca/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/11136',
+    '2026-11-21': 'https://gothunderbirds.ca/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/11137',
+    '2026-12-04': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2906',
+    '2026-12-05': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2907'
+  };
+  const shot = { side: 'o', links: {}, cache: {}, loaded: false, loading: false, busy: {}, errors: {}, dirty: false };
+  const shotUrlFor = g => shot.links[g.gameId] || shot.links[g.date] || SHOT_LINKS[g.date] || '';
+  function setShotSide(sd) {
+    shot.side = sd;
+    document.getElementById('shots-side-o').classList.toggle('on', sd === 'o');
+    document.getElementById('shots-side-d').classList.toggle('on', sd === 'd');
+    renderShotProfile();
+  }
+  async function loadShotStore() {
+    if (shot.loaded || shot.loading) return;
+    shot.loading = true;
+    const get = k => fetch('/.netlify/functions/get-content?key=' + k).then(r => r.json()).then(d => d && d.success && d.content ? (typeof d.content === 'string' ? JSON.parse(d.content) : d.content) : null).catch(() => null);
+    const [links, cache] = await Promise.all([get('pbp_links'), get('pbp_shot_data')]);
+    if (links && typeof links === 'object') shot.links = links;
+    if (cache && typeof cache === 'object') shot.cache = cache;
+    shot.loaded = true; shot.loading = false;
+    renderShotProfile();
+  }
+  function saveShotStore(what) {
+    const body = what === 'links' ? { key: 'pbp_links', content: JSON.stringify(shot.links) } : { key: 'pbp_shot_data', content: JSON.stringify(shot.cache) };
+    return fetch('/.netlify/functions/save-content', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+  }
+  function shotResultOk(res, g) {
+    if (!res || res.v !== GriffinShots.VERSION) return false;
+    return !g || !res.date || res.date === g.date;
+  }
+  async function readShotGame(g, html) {
+    const url = shotUrlFor(g);
+    if (!url && !html) return;
+    const id = g.gameId;
+    shot.busy[id] = true; delete shot.errors[id]; renderShotProfile();
+    try {
+      if (!html) {
+        const r = await fetch('/.netlify/functions/pbp-fetch?url=' + encodeURIComponent(url));
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.html) throw new Error(d.error || ('The school site answered ' + r.status));
+        html = d.html;
+      }
+      const parsed = GriffinPBP.parseHTML(html);
+      if (!parsed.periods.length) throw new Error('No play-by-play found on that page. Use the box score page with the Play-By-Play tab.');
+      const res = GriffinShots.compute(parsed);
+      if (res.date && res.date !== g.date) throw new Error('That page is the ' + res.date + ' game, not ' + g.date + '.');
+      res.url = url || 'upload';
+      shot.cache[url || ('upload:' + id)] = res;
+      if (!url) { shot.links[id] = 'upload:' + id; saveShotStore('links'); }
+      saveShotStore('cache');
+    } catch (e) {
+      shot.errors[id] = e.message || String(e);
+    }
+    delete shot.busy[id];
+    renderShotProfile();
+  }
+  function shotSetLink(id, val) {
+    const v = String(val || '').trim();
+    if (v && !/^https:\/\/.+boxscore/i.test(v)) { shot.errors[id] = 'Paste the link to the box score page (it has "boxscore" in it).'; renderShotProfile(); return; }
+    if (v) shot.links[id] = v; else delete shot.links[id];
+    saveShotStore('links');
+    const g = gamesData.find(x => x.gameId === id);
+    if (g) readShotGame(g);
+  }
+  function shotUpload(id, input) {
+    const f = input.files && input.files[0];
+    const g = gamesData.find(x => x.gameId === id);
+    if (!f || !g) return;
+    f.text().then(html => readShotGame(g, html));
+  }
+  /* Our roster names for the play-by-play surname keys. */
+  function shotName(key, res) {
+    const roster = Object.keys(PLAYER_EXPERIENCE);
+    const hit = roster.find(n => GriffinShots.keyOf(n.split(' ').slice(-1)[0]) === key)
+      || roster.find(n => { const k = GriffinShots.keyOf(n.split(' ').slice(-1)[0]); return k && key && (k.startsWith(key) || key.startsWith(k)) && Math.abs(k.length - key.length) <= 2; });
+    return hit || (res && res.names && res.names[key]) || key;
+  }
+  function renderShotProfile() {
+    const tbody = document.getElementById('tbody-shots');
+    if (!tbody) return;
+    if (currentView !== 'shots') return;
+    if (!shot.loaded) { loadShotStore(); tbody.innerHTML = '<tr><td colspan="20" style="color:#888;">Loading play-by-play…</td></tr>'; return; }
+    const games = pickerGames().filter(g => gameIsPicked(g.gameId));
+    const status = [], results = [];
+    games.forEach(g => {
+      const url = shotUrlFor(g);
+      const res = url ? shot.cache[url] : null;
+      if (shotResultOk(res, g)) { results.push({ g, res }); return; }
+      if (url && !shot.busy[g.gameId] && !shot.errors[g.gameId] && !/^upload:/.test(url)) readShotGame(g);
+      status.push(g);
+    });
+    // status / link manager
+    const fmtD = d => { const t = gpDate(d); return t ? DAYS[t.getUTCDay()] + ' ' + MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate() : d; };
+    let html = '<div>Play-by-play loaded for <strong>' + results.length + '</strong> of ' + games.length + ' picked game' + (games.length === 1 ? '' : 's') + '. Tick games in 🎯 Pick games / weeks to change which games count.</div>';
+    results.forEach(({ g, res }) => {
+      if (res.box && res.tot && (res.box.us !== res.tot.us || res.box.th !== res.tot.th))
+        html += '<div class="sg-row"><span class="bad">⚠ ' + gpEsc(fmtD(g.date) + ' vs ' + g.opponent) + ': play-by-play points (' + res.tot.us + '-' + res.tot.th + ') don\'t match the box score (' + res.box.us + '-' + res.box.th + ').</span></div>';
+    });
+    const noLink = status.filter(g => !shotUrlFor(g) && !shot.busy[g.gameId] && !shot.errors[g.gameId]);
+    const rowsFor = list => list.map(g => {
+      const id = g.gameId, url = shotUrlFor(g), busy = shot.busy[id], err = shot.errors[id];
+      return '<div class="sg-row"><strong>' + gpEsc(fmtD(g.date) + ' vs ' + g.opponent) + '</strong> '
+        + (busy ? '<span>Reading the play-by-play…</span>'
+          : (err ? '<span class="bad">' + gpEsc(err) + '</span>' : (url ? '' : '<span>No play-by-play link yet.</span>'))
+            + '<input type="url" placeholder="Box score link (school site, Play-By-Play tab)" value="' + gpEsc(/^upload:/.test(url) ? '' : url) + '" onchange="shotSetLink(\'' + gpEsc(id) + '\', this.value)">'
+            + '<button type="button" onclick="shotSetLink(\'' + gpEsc(id) + '\', this.previousElementSibling.value)">Load</button>'
+            + '<label class="up">Upload saved page<input type="file" accept=".html,.htm,text/html" style="display:none" onchange="shotUpload(\'' + gpEsc(id) + '\', this)"></label>')
+        + '</div>';
+    }).join('');
+    html += rowsFor(status.filter(g => !noLink.includes(g)));
+    if (noLink.length) html += '<details style="margin-top:6px;"><summary style="cursor:pointer; color:var(--mac-tan);">' + noLink.length + ' picked game' + (noLink.length === 1 ? ' has' : 's have') + ' no play-by-play link (add one)</summary>' + rowsFor(noLink) + '</details>';
+    document.getElementById('shots-status').innerHTML = html;
+
+    // player pickers
+    const keys = new Set(); const nameOf = {};
+    results.forEach(({ res }) => Object.keys(res.units).forEach(u => u.split('|').forEach(k => { keys.add(k); if (!nameOf[k]) nameOf[k] = shotName(k, res); })));
+    const sorted = [...keys].sort((a, b) => nameOf[a].localeCompare(nameOf[b]));
+    ['shots-pa', 'shots-pb'].forEach((sid, i) => {
+      const sel = document.getElementById(sid);
+      const prev = sel.value || (i === 0 ? 'IGBINYEMI' : 'AMPOFO');
+      const opts = (i === 1 ? '<option value="">(none)</option>' : '') + sorted.map(k => '<option value="' + gpEsc(k) + '">' + gpEsc(nameOf[k]) + '</option>').join('');
+      if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+      sel.value = sorted.includes(prev) || (i === 1 && prev === '') ? prev : (i === 0 ? (sorted[0] || '') : '');
+    });
+    const mode = document.getElementById('shots-group').value;
+    document.querySelectorAll('.shots-onoff').forEach(el => el.style.display = mode === 'onoff' ? '' : 'none');
+    const pa = document.getElementById('shots-pa').value, pb = document.getElementById('shots-pb').value;
+    const minCut = +document.getElementById('shots-min').value || 0;
+
+    // groups
+    const allUnits = [];
+    results.forEach(({ res }) => Object.entries(res.units).forEach(([k, row]) => allUnits.push({ k, keys: k.split('|'), row })));
+    const groups = [];
+    const add = (label, list, team) => { if (list.length) groups.push({ label, row: GriffinShots.sum(list.map(u => u.row)), team }); };
+    add('TEAM (all minutes)', allUnits, true);
+    if (mode === 'units') {
+      const by = {};
+      allUnits.forEach(u => { (by[u.k] || (by[u.k] = [])).push(u); });
+      Object.entries(by).forEach(([k, list]) => add(k.split('|').map(x => nameOf[x]).map(n => n.split(' ').slice(-1)[0]).join(' · '), list));
+    } else if (mode === 'players') {
+      sorted.forEach(k => add(nameOf[k] + ' on the floor', allUnits.filter(u => u.keys.includes(k))));
+    } else if (pa) {
+      const A = nameOf[pa].split(' ')[0], B = pb && pb !== pa ? nameOf[pb].split(' ')[0] : '';
+      if (B) {
+        add(A + ' + ' + B + ' together', allUnits.filter(u => u.keys.includes(pa) && u.keys.includes(pb)));
+        add(A + ' only (' + B + ' off)', allUnits.filter(u => u.keys.includes(pa) && !u.keys.includes(pb)));
+        add(B + ' only (' + A + ' off)', allUnits.filter(u => !u.keys.includes(pa) && u.keys.includes(pb)));
+        add('Neither (' + A + ' and ' + B + ' off)', allUnits.filter(u => !u.keys.includes(pa) && !u.keys.includes(pb)));
+      } else {
+        add(A + ' on the floor', allUnits.filter(u => u.keys.includes(pa)));
+        add(A + ' off the floor', allUnits.filter(u => !u.keys.includes(pa)));
+      }
+    }
+    const shown = groups.filter(g => g.team || g.row[0] / 60 >= minCut);
+    shown.sort((a, b) => (b.team - a.team) || (b.row[0] - a.row[0]));
+    const f = (v, d) => v == null || !isFinite(v) ? '—' : v.toFixed(d == null ? 0 : d);
+    const pctCell = v => '<td style="text-align:center;">' + (v == null ? '—' : f(v) + '%') + '</td>';
+    const numCell = (v, d) => '<td style="text-align:center;">' + f(v, d) + '</td>';
+    tbody.innerHTML = shown.map((g, i) => {
+      const r = GriffinShots.rates(g.row, shot.side);
+      const small = !g.team && r.min < 10;
+      return '<tr' + (g.team ? ' class="team-row"' : small ? ' class="small-sample"' : '') + '>'
+        + '<td><strong>' + (g.team ? '—' : '#' + i) + '</strong></td>'
+        + '<td>' + gpEsc(g.label) + '</td>'
+        + '<td style="text-align:center;">' + f(r.min, 1) + (small ? '<span class="ss-tag">small sample</span>' : '') + '</td>'
+        + numCell(r.ppp100, 1) + pctCell(r.efg)
+        + pctCell(r.rimShare) + pctCell(r.rimPct) + pctCell(r.pntShare) + pctCell(r.pntPct)
+        + pctCell(r.midShare) + pctCell(r.midPct) + pctCell(r.tpShare) + pctCell(r.tpPct) + pctCell(r.unkShare)
+        + numCell(r.ftRate) + numCell(r.toPct, 1) + pctCell(r.orebPct)
+        + numCell(r.sc100, 1) + numCell(r.fb100, 1) + numCell(r.pot100, 1)
+        + '</tr>';
+    }).join('') || '<tr><td colspan="20" style="color:#888;">No play-by-play loaded for the picked games yet.</td></tr>';
+    const lab = document.getElementById('shots-count-label');
+    if (lab) lab.textContent = (shot.side === 'o' ? 'Our shots' : 'Shots we allow') + ' • ' + results.length + ' game' + (results.length === 1 ? '' : 's');
+    if (typeof reapplySorts === 'function') reapplySorts();
+    if (typeof queueFloatHead === 'function') { floatSig = ''; queueFloatHead(); }
+  }
+
   function initApp() {
     setupSortableHeaders();
     setupFrozenColumns();
@@ -3662,7 +3940,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
 
   function switchView(viewName) {
     currentView = viewName;
-    const views = ['stints', 'aggregated', 'players', 'duos', 'trios', 'offense-ind', 'offense-lineup', 'defense-ind', 'defense-lineup', 'event-log'];
+    const views = ['stints', 'aggregated', 'players', 'duos', 'trios', 'offense-ind', 'offense-lineup', 'defense-ind', 'defense-lineup', 'event-log', 'shots'];
     const rc = document.getElementById('rank-controls');
     if (rc) rc.classList.toggle('show', ['aggregated', 'players', 'duos', 'trios'].includes(viewName));
     views.forEach(v => {
@@ -3747,6 +4025,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     renderDefenseIndividualTable(curDefEvents, searchQ);
     renderDefenseLineupTable(curDefEvents, searchQ);
     renderTacticalEventLogTable(curOffEvents, curDefEvents, searchQ);
+    renderShotProfile();
     reapplySorts();
     if (typeof queueFloatHead === 'function') { floatSig = ''; queueFloatHead(); }
   }

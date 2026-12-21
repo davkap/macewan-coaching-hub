@@ -469,6 +469,13 @@
     .shots-status .ok { color:var(--pos-green); }
     .shots-status .bad { color:var(--neg-red); }
     tr.team-row td { background:rgba(209,173,125,.08); font-weight:700; }
+    .shots-size { flex-wrap:wrap; }
+    .shots-include { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 10px; font-size:12px; color:var(--mac-tan); font-weight:700; }
+    .shots-include .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border-color); border-radius:20px; padding:6px 10px; color:#ddd; font-weight:600; cursor:pointer; user-select:none; }
+    .shots-include .chip.on { background:var(--mac-maroon); border-color:var(--mac-maroon); color:#fff; }
+    .shots-include .chip input { display:none; }
+    .shots-include .clear { background:none; border:0; color:#aaa; text-decoration:underline; font:inherit; font-size:12px; cursor:pointer; }
+    .shots-sortnote { font-size:12.5px; color:#999; margin:0 0 8px; }
 
     /* Chart maker */
     .chart-btn { background:var(--mac-maroon); color:#fff; border:0; border-radius:8px; padding:8px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
@@ -931,12 +938,10 @@
     </div>
     <div class="shot-controls">
       <span class="seg"><button type="button" id="shots-side-o" class="on" onclick="setShotSide('o')">🏀 Our shots</button><button type="button" id="shots-side-d" onclick="setShotSide('d')">🛡️ Shots we allow</button></span>
-      <label>Group by
-        <select id="shots-group" class="select-dropdown" onchange="renderShotProfile()">
-          <option value="onoff">On / off for 1–2 players</option>
-          <option value="units">5-man units</option>
-          <option value="players">Each player (on the floor)</option>
-        </select>
+      <label>Show
+        <span class="seg shots-size" id="shots-size">
+          <button type="button" data-size="onoff" class="on" onclick="setShotSize('onoff')">On / off</button><button type="button" data-size="1" onclick="setShotSize('1')">Players</button><button type="button" data-size="2" onclick="setShotSize('2')">Duos</button><button type="button" data-size="3" onclick="setShotSize('3')">Trios</button><button type="button" data-size="4" onclick="setShotSize('4')">4-man</button><button type="button" data-size="5" onclick="setShotSize('5')">5-man</button>
+        </span>
       </label>
       <label class="shots-onoff">Player A <select id="shots-pa" class="select-dropdown" onchange="renderShotProfile()"></select></label>
       <label class="shots-onoff">Player B <select id="shots-pb" class="select-dropdown" onchange="renderShotProfile()"></select></label>
@@ -946,6 +951,7 @@
         </select>
       </label>
     </div>
+    <div id="shots-include" class="shots-include"></div>
     <div id="shots-status" class="shots-status"></div>
     <details class="how-to-read"><summary>📖 How to read this: shot profile</summary>
       <p>Every shot, free throw, turnover and rebound in the official play-by-play, credited to the five Griffins on the floor. "Our shots" is what each group takes on offence; "Shots we allow" is what the other team gets against it. Uses the games ticked in 🎯 Pick games / weeks.</p>
@@ -961,9 +967,13 @@
         <dt>TO%</dt><dd>Turnovers per 100 possessions (ours on offence, theirs on defence: high is good on defence).</dd>
         <dt>OREB%</dt><dd>Share of missed shots the shooting team got back. On "Shots we allow" it is the other team's offensive rebounding against us (low is good).</dd>
         <dt>2nd ch / Fast br / Off TO</dt><dd>Second-chance, fast-break and points-off-turnover points per 100 possessions, from the scorer's notes.</dd>
+        <dt>Show</dt><dd>On / off splits one or two players' minutes (together, each alone, neither). Players, Duos, Trios, 4-man and 5-man add up every group of that size that shared the floor.</dd>
+        <dt>Must include</dt><dd>Tick players to keep only the groups that have all of them (e.g. every trio with Hickey and Wol). Not used for On / off.</dd>
+        <dt>Rank</dt><dd>Just the row's place in the current order, not a rating. Rows start sorted by minutes played; tap any column header to rank by it (tap again to flip high/low).</dd>
         <dt>Small samples</dt><dd>A few minutes is only a handful of shots: read the shot mix of a 10-minute group as a hint for film, not a verdict.</dd>
       </dl>
     </details>
+    <div id="shots-sortnote" class="shots-sortnote"></div>
     <div class="table-container">
       <table>
         <thead>
@@ -3003,6 +3013,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     });
     rows.forEach(r => tbody.appendChild(r));
     if (ths[0] && /^(rank|#)$/i.test(ths[0].textContent.trim())) [...tbody.rows].forEach((r, i) => { if (r.cells[0]) r.cells[0].innerHTML = '<strong>#' + (i + 1) + '</strong>'; });
+    if (tbody.id === 'tbody-shots' && typeof shotSortNote === 'function') shotSortNote();
   }
   function setupSortableHeaders() {
     document.querySelectorAll('[id^="view-"] table').forEach(table => {
@@ -3457,7 +3468,14 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     '2026-12-04': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2906',
     '2026-12-05': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2907'
   };
-  const shot = { side: 'o', links: {}, cache: {}, loaded: false, loading: false, busy: {}, errors: {}, dirty: false };
+  const shot = { side: 'o', size: 'onoff', include: new Set(), links: {}, cache: {}, loaded: false, loading: false, busy: {}, errors: {}, dirty: false };
+  function setShotSize(sz) {
+    shot.size = sz;
+    document.querySelectorAll('#shots-size button').forEach(b => b.classList.toggle('on', b.dataset.size === sz));
+    renderShotProfile();
+  }
+  function shotToggleInclude(k, on) { if (on) shot.include.add(k); else shot.include.delete(k); renderShotProfile(); }
+  function shotClearInclude() { shot.include.clear(); renderShotProfile(); }
   const shotUrlFor = g => shot.links[g.gameId] || shot.links[g.date] || SHOT_LINKS[g.date] || '';
   function setShotSide(sd) {
     shot.side = sd;
@@ -3530,6 +3548,13 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       || roster.find(n => { const k = GriffinShots.keyOf(n.split(' ').slice(-1)[0]); return k && key && (k.startsWith(key) || key.startsWith(k)) && Math.abs(k.length - key.length) <= 2; });
     return hit || (res && res.names && res.names[key]) || key;
   }
+  function shotSortNote() {
+    const sn = document.getElementById('shots-sortnote');
+    if (!sn) return;
+    const st = sortState['tbody-shots'];
+    const ths = [...document.querySelectorAll('#view-shots thead th')];
+    sn.textContent = 'Ranked by ' + (st && ths[st.col] ? ths[st.col].textContent.trim() + (st.dir === 'desc' ? ' (high to low)' : ' (low to high)') : 'minutes played (most first)') + '. Rank is only the order, not a rating: tap any column header to rank by it, tap again to flip.';
+  }
   function renderShotProfile() {
     const tbody = document.getElementById('tbody-shots');
     if (!tbody) return;
@@ -3577,8 +3602,13 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
       if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
       sel.value = sorted.includes(prev) || (i === 1 && prev === '') ? prev : (i === 0 ? (sorted[0] || '') : '');
     });
-    const mode = document.getElementById('shots-group').value;
+    const mode = shot.size;
     document.querySelectorAll('.shots-onoff').forEach(el => el.style.display = mode === 'onoff' ? '' : 'none');
+    [...shot.include].forEach(k => { if (!keys.has(k)) shot.include.delete(k); });
+    const inc = document.getElementById('shots-include');
+    inc.style.display = mode === 'onoff' ? 'none' : '';
+    inc.innerHTML = '<span>Must include:</span>' + sorted.map(k => '<label class="chip' + (shot.include.has(k) ? ' on' : '') + '"><input type="checkbox"' + (shot.include.has(k) ? ' checked' : '') + ' onchange="shotToggleInclude(\'' + gpEsc(k) + '\', this.checked)">' + gpEsc(nameOf[k].split(' ').slice(-1)[0]) + '</label>').join('')
+      + (shot.include.size ? '<button type="button" class="clear" onclick="shotClearInclude()">clear</button>' : '');
     const pa = document.getElementById('shots-pa').value, pb = document.getElementById('shots-pb').value;
     const minCut = +document.getElementById('shots-min').value || 0;
 
@@ -3588,12 +3618,18 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     const groups = [];
     const add = (label, list, team) => { if (list.length) groups.push({ label, row: GriffinShots.sum(list.map(u => u.row)), team }); };
     add('TEAM (all minutes)', allUnits, true);
-    if (mode === 'units') {
-      const by = {};
-      allUnits.forEach(u => { (by[u.k] || (by[u.k] = [])).push(u); });
-      Object.entries(by).forEach(([k, list]) => add(k.split('|').map(x => nameOf[x]).map(n => n.split(' ').slice(-1)[0]).join(' · '), list));
-    } else if (mode === 'players') {
-      sorted.forEach(k => add(nameOf[k] + ' on the floor', allUnits.filter(u => u.keys.includes(k))));
+    if (mode !== 'onoff') {
+      const size = +mode, by = {};
+      const combos = (arr, k, start, pick, out) => {
+        if (pick.length === k) { out.push(pick.slice()); return out; }
+        for (let i = start; i < arr.length; i++) { pick.push(arr[i]); combos(arr, k, i + 1, pick, out); pick.pop(); }
+        return out;
+      };
+      allUnits.forEach(u => combos(u.keys.slice().sort(), Math.min(size, u.keys.length), 0, [], []).forEach(c => {
+        if ([...shot.include].some(k => !c.includes(k))) return;
+        (by[c.join('|')] || (by[c.join('|')] = [])).push(u);
+      }));
+      Object.entries(by).forEach(([k, list]) => add(size === 1 ? nameOf[k] : k.split('|').map(x => nameOf[x].split(' ').slice(-1)[0]).join(' · '), list));
     } else if (pa) {
       const A = nameOf[pa].split(' ')[0], B = pb && pb !== pa ? nameOf[pb].split(' ')[0] : '';
       if (B) {
@@ -3625,6 +3661,7 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
         + numCell(r.sc100, 1) + numCell(r.fb100, 1) + numCell(r.pot100, 1)
         + '</tr>';
     }).join('') || '<tr><td colspan="20" style="color:#888;">No play-by-play loaded for the picked games yet.</td></tr>';
+    shotSortNote();
     const lab = document.getElementById('shots-count-label');
     if (lab) lab.textContent = (shot.side === 'o' ? 'Our shots' : 'Shots we allow') + ' • ' + results.length + ' game' + (results.length === 1 ? '' : 's');
     if (typeof reapplySorts === 'function') reapplySorts();

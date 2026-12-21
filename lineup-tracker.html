@@ -3466,7 +3466,9 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     '2026-11-20': 'https://gothunderbirds.ca/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/11136',
     '2026-11-21': 'https://gothunderbirds.ca/sports/mens-basketball/stats/2026-27/macewan-university/boxscore/11137',
     '2026-12-04': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2906',
-    '2026-12-05': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2907'
+    '2026-12-05': 'https://gohorns.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/2907',
+    '2026-11-06': 'https://wesmen.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/1539',
+    '2026-11-07': 'https://wesmen.ca/sports/mens-basketball/stats/2026-27/macewan/boxscore/1540'
   };
   const shot = { side: 'o', size: 'onoff', include: new Set(), links: {}, cache: {}, loaded: false, loading: false, busy: {}, errors: {}, dirty: false };
   function setShotSize(sz) {
@@ -3560,7 +3562,15 @@ Nathan, Khush, Dele, Noah, Ryan | 0" required></textarea>
     if (!tbody) return;
     if (currentView !== 'shots') return;
     if (!shot.loaded) { loadShotStore(); tbody.innerHTML = '<tr><td colspan="20" style="color:#888;">Loading play-by-play…</td></tr>'; return; }
-    const games = pickerGames().filter(g => gameIsPicked(g.gameId));
+    /* One play-by-play per real game: the same game can be listed twice (play-by-play lineups and the
+       Shot Tracker's copy share a date and link), and must only count once. */
+    const games = [], seenUrl = new Set(), seenDay = new Set();
+    pickerGames().filter(g => gameIsPicked(g.gameId)).forEach(g => {
+      const url = shotUrlFor(g);
+      if (url) { if (seenUrl.has(url)) return; seenUrl.add(url); seenDay.add(g.date); }
+      games.push(g);
+    });
+    for (let i = games.length - 1; i >= 0; i--) if (!shotUrlFor(games[i]) && seenDay.has(games[i].date)) games.splice(i, 1);
     const status = [], results = [];
     games.forEach(g => {
       const url = shotUrlFor(g);

@@ -77,7 +77,9 @@
     .when { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px; margin-bottom: 14px; }
     .when .bar { margin-bottom: 0; }
     .weeks { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 4px 0 10px; }
-    .weeks label { min-height: 40px; color: var(--text); font-size: 13.5px; }
+    .weeks label { min-height: 40px; color: var(--text); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+    .weeks .wk-h { width: 100%; font-size: 13px; color: var(--mute); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .weeks .chip { min-height: 36px; padding: 5px 12px; }
     .weeks input { width: 18px; height: 18px; accent-color: var(--maroon); }
     .weeks .gc { color: var(--mute); font-size: 12px; }
     .showing { font-size: 13px; color: var(--gold); padding: 0 0 8px; }
@@ -103,12 +105,9 @@
 
   <div class="when">
     <div class="bar">
-      <label>When <select id="win">
-        <option value="season">Whole season</option>
-      </select></label>
       <label>Games <select id="scope"><option value="all">All U Sports games</option><option value="conf">Canada West games only</option></select></label>
     </div>
-    <div class="weeks" id="weeks" hidden></div>
+    <div class="weeks" id="weeks"></div>
     <div class="showing" id="showing"></div>
   </div>
 
@@ -174,7 +173,7 @@
     gp: 'GP', gs: 'GS', mpg: 'MIN', ftaPg: 'FTA', usg: 'USG%', astPct: 'AST%', stlPct: 'STL%', blkPct: 'BLK%', gmsc: 'GmSc', pts40: 'PTS/40', reb40: 'REB/40', ast40: 'AST/40' };
 
   let D = null;
-  const st = { tab: 'teams', tView: 'Overview', pView: 'Per game', tSort: 'winPct', tAsc: false, pSort: 'ppg', pAsc: false, limit: 50, win: 'season', weeks: [], scope: 'all' };
+  const st = { tab: 'teams', tView: 'Overview', pView: 'Per game', tSort: 'winPct', tAsc: false, pSort: 'ppg', pAsc: false, limit: 50, weeks: [], scope: 'all' };
   try { Object.assign(st, JSON.parse(sessionStorage.getItem('cw_stats_view') || '{}')); } catch (e) {}
   const save = () => { try { sessionStorage.setItem('cw_stats_view', JSON.stringify(st)); } catch (e) {} };
 
@@ -216,40 +215,36 @@
     });
     return out;
   }
+  // Ticked weekends (David, Dec 2026: tick boxes with the dates, one weekend or several;
+  // nothing ticked = whole season). Weekends without games in the chosen Games scope are ignored.
   function pickedWeeks() {
     const scope = $('scope').value;
     const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0);
-    if (st.win.indexOf('wk:') === 0) { const k = st.win.slice(3); return list.some(w => w.key === k) ? [k] : []; }
-    if (st.win === 'pick') return st.weeks.filter(k => list.some(w => w.key === k));
-    return null;
-  }
-  // The When menu (David, Dec 2026): the actual weekends with games, newest first, by date.
-  function drawWhen() {
-    const scope = $('scope').value;
-    const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0).slice().reverse();
-    if (st.win.indexOf('wk:') === 0 && !list.some(w => 'wk:' + w.key === st.win)) st.win = 'season';
-    $('win').innerHTML = '<option value="season">Whole season</option>' +
-      list.map(w => `<option value="wk:${w.key}">Weekend of ${esc(w.label)}</option>`).join('') +
-      (list.length > 1 ? '<option value="pick">Several weekends (tick them)…</option>' : '');
-    $('win').value = st.win;
+    const ks = st.weeks.filter(k => list.some(w => w.key === k));
+    return ks.length ? ks : null;
   }
   function drawWeeks() {
     const box = $('weeks');
-    box.hidden = st.win !== 'pick';
-    if (box.hidden) return;
     const scope = $('scope').value;
     const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0).slice().reverse();
-    box.innerHTML = list.length ? list.map(w => `<label><input type="checkbox" value="${w.key}"${st.weeks.indexOf(w.key) >= 0 ? ' checked' : ''}> ${esc(w.label)} <span class="gc">${scope === 'conf' ? w.confGames : w.games} games</span></label>`).join('')
-      : '<span class="gc">No games yet.</span>';
+    const on = pickedWeeks();
+    box.innerHTML = `<div class="wk-h">Weekends: tick one or more, or <button type="button" class="chip${on ? '' : ' on'}" id="wkAll">Whole season</button></div>` +
+      (list.length ? list.map(w => `<label><input type="checkbox" value="${w.key}"${st.weeks.indexOf(w.key) >= 0 ? ' checked' : ''}> ${esc(w.label)} <span class="gc">${scope === 'conf' ? w.confGames : w.games} games</span></label>`).join('')
+        : `<span class="gc">${FILES ? 'No games yet.' : 'Loading the weekends…'}</span>`);
     box.querySelectorAll('input').forEach(i => i.onchange = () => {
-      st.weeks = [...box.querySelectorAll('input:checked')].map(x => x.value); save(); recompute();
+      // Keep ticks for weekends hidden by the Games choice; only change the visible ones.
+      const shown = new Set(list.map(w => w.key));
+      st.weeks = st.weeks.filter(k => !shown.has(k)).concat([...box.querySelectorAll('input:checked')].map(x => x.value));
+      st.limit = 50; save(); recompute();
     });
+    $('wkAll').onclick = () => { st.weeks = []; st.limit = 50; save(); recompute(); };
   }
   async function recompute() {
     const scope = $('scope').value;
     st.scope = scope;
+    if (!FILES && (st.weeks.length || scope === 'conf')) { $('showing').textContent = 'Working out the stats…'; await loadGames(); }
     const keys = pickedWeeks();
-    if (!keys && scope === 'all') { W = null; loadGames().then(drawWhen); }
+    if (!keys && scope === 'all') { W = null; if (!FILES) loadGames().then(drawWeeks); }
     else {
       $('showing').textContent = 'Working out the stats…';
       await loadGames();
@@ -261,13 +256,12 @@
       W.players.forEach(p => { const s = info.get(p.team + '|' + p.name) || {}; p.num = s.num || ''; p.pos = s.pos || ''; });
       W.keys = ks;
     }
-    drawWhen(); drawWeeks();
-    const labels = (W && W.keys ? W.keys : []).map(k => (WEEKS.find(w => w.key === k) || {}).label).filter(Boolean);
+    drawWeeks();
+    const labels = (W && W.keys ? W.keys.slice().sort().reverse() : []).map(k => (WEEKS.find(w => w.key === k) || {}).label).filter(Boolean);
     $('qualNote').textContent = W
       ? 'Qualified players: played at least half of his team\'s games in the games picked and 10+ minutes a game. Shooting % ranks also need 3+ FG, 1.5+ 3PT or 1.5+ FT attempts a game. Picking one team shows his whole roster. Player lines here are added up from the box scores.'
       : D.qualifier + ' Picking one team shows his whole roster. Ranks are always among qualified Canada West players.';
     $('showing').textContent = !W ? 'Whole season: team numbers from the box scores, player lines are the official season totals.'
-      : W.keys && !W.keys.length ? 'Pick one or more weekends above.'
       : (W.keys ? 'Showing ' + labels.join(', ') : 'Whole season') + (scope === 'conf' ? ' · Canada West games only' : '') +
         ` · ${Object.keys(W.teams).length} teams played. Ranks are among the teams and qualified players in these games.`;
     save(); drawTeams(); drawPlayers();
@@ -352,9 +346,10 @@
     chips($('playerViews'), PLAYER_VIEWS, st.pView, pickP);
     document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
     $('showRanksT').onchange = drawTeams;
-    if (!/^(season|pick|wk:\d{4}-\d\d-\d\d)$/.test(st.win || '')) st.win = 'season';   // old "last weekend" choices
+    if (/^wk:/.test(st.win || '')) st.weeks = [st.win.slice(3)];   // a weekend picked with the old menu
+    if (!Array.isArray(st.weeks)) st.weeks = [];
+    delete st.win;
     $('scope').value = st.scope || 'all';
-    $('win').onchange = () => { st.win = $('win').value; st.limit = 50; recompute(); };
     $('scope').onchange = () => { st.limit = 50; recompute(); };
     ['teamFilter', 'posFilter', 'qualOnly', 'showRanksP'].forEach(id => $(id).onchange = () => { st.limit = 50; drawPlayers(); });
     $('q').oninput = drawPlayers;

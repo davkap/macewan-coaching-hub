@@ -29,132 +29,30 @@ const NAMES = {
   'unbc-timberwolves': 'UNBC Timberwolves', 'victoria-vikes': 'Victoria Vikes', 'winnipeg-wesmen': 'Winnipeg Wesmen'
 };
 
-const n = v => { const x = parseFloat(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isNaN(x) ? 0 : x; };
-const ma = s => { const m = String(s || '').match(/(\d+)\s*-\s*(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; };
-const r1 = x => (x == null || !isFinite(x) ? null : Math.round(x * 10) / 10);
-const r3 = x => (x == null || !isFinite(x) ? null : Math.round(x * 1000) / 1000);
-const pct = (m, a) => (a ? 100 * m / a : null);
+// The formulas live in cw-calc.js so team-stats.html can work out any weekend the same way.
+const C = require('../cw-calc.js');
+const { n, ma, r3, possOf, teamLine, rankAll, PCT_MIN } = C;
 const wl = s => { const m = String(s || '').match(/(\d+)\s*-\s*(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; };
-
-// ---- Team metrics ---------------------------------------------------------
-// Higher is better unless listed in LOWER.
-const TEAM_METRICS = {
-  winPct: 'Win %', ppg: 'Points', oppPpg: 'Opp points', margin: 'Point margin',
-  fgmPg: 'FG made', fgaPg: 'FG attempts', fgPct: 'FG%', fg3mPg: '3P made', fg3aPg: '3P attempts', fg3Pct: '3P%', ftPct: 'FT%',
-  efg: 'eFG%', ts: 'TS%', fg3aRate: '3PA rate', ftRate: 'FT rate',
-  rpg: 'Rebounds', orpg: 'Off reb', drpg: 'Def reb', orebPct: 'OREB%', drebPct: 'DREB%',
-  apg: 'Assists', astRate: 'AST% (of FGM)', topg: 'Turnovers', tovPct: 'TOV%', astTo: 'AST/TO',
-  spg: 'Steals', bpg: 'Blocks', pfpg: 'Fouls',
-  pace: 'Pace (poss/40)', ortg: 'Off rating', drtg: 'Def rating', net: 'Net rating',
-  oppFgPct: 'Opp FG%', oppFg3Pct: 'Opp 3P%', oppEfg: 'Opp eFG%', oppTovPct: 'Forced TOV%', oppFtRate: 'Opp FT rate', oppFg3aRate: 'Opp 3PA rate'
-};
-const TEAM_LOWER = new Set(['oppPpg', 'topg', 'tovPct', 'pfpg', 'drtg', 'oppFgPct', 'oppFg3Pct', 'oppEfg', 'oppFtRate']);
-const TEAM_NEUTRAL = new Set(['pace', 'fg3aRate', 'oppFg3aRate', 'fgaPg', 'fg3aPg']);   // attempts: volume, not good or bad   // ranked high-to-low, but not "good" or "bad"
-
-const KEYS = ['mins', 'fgm', 'fga', 'fg3m', 'fg3a', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'a', 'to', 'stl', 'blk', 'pf', 'pts'];
-function sumGames(games, side) {
-  const t = Object.fromEntries(KEYS.map(k => [k, 0]));
-  games.forEach(g => KEYS.forEach(k => { t[k] += (g[side] && g[side][k]) || 0; }));
-  return t;
-}
-const possOf = t => t.fga - t.oreb + t.to + 0.44 * t.fta;
-
-function teamLine(allGames) {
-  // Only games with both teams' box scores (exhibitions vs NCAA / other teams
-  // have just one side on usportshoops.ca).
-  const games = allGames.filter(g => g.us && g.them && g.them.fga);
-  const gp = games.length;
-  if (!gp) return null;
-  const us = sumGames(games, 'us'), th = sumGames(games, 'them');
-  const wins = games.filter(g => g.us && g.them && g.us.pts > g.them.pts).length;
-  const poss = (possOf(us) + possOf(th)) / 2;
-  const fortyMinPeriods = (us.mins || gp * 200) / 200;               // team minutes / 200 = 40-minute games
-  return {
-    gp, w: wins, l: gp - wins, winPct: r3(wins / gp),
-    ppg: r1(us.pts / gp), oppPpg: r1(th.pts / gp), margin: r1((us.pts - th.pts) / gp),
-    fgPct: r1(pct(us.fgm, us.fga)), fg3Pct: r1(pct(us.fg3m, us.fg3a)), ftPct: r1(pct(us.ftm, us.fta)),
-    efg: r1(pct(us.fgm + 0.5 * us.fg3m, us.fga)), ts: r1(pct(us.pts, 2 * (us.fga + 0.44 * us.fta))),
-    fgmPg: r1(us.fgm / gp), fgaPg: r1(us.fga / gp), fg3mPg: r1(us.fg3m / gp), fg3aPg: r1(us.fg3a / gp), fg3aRate: r1(pct(us.fg3a, us.fga)), ftRate: r1(pct(us.fta, us.fga)),
-    rpg: r1(us.reb / gp), orpg: r1(us.oreb / gp), drpg: r1(us.dreb / gp),
-    orebPct: r1(pct(us.oreb, us.oreb + th.dreb)), drebPct: r1(pct(us.dreb, us.dreb + th.oreb)),
-    apg: r1(us.a / gp), astRate: r1(pct(us.a, us.fgm)), topg: r1(us.to / gp), tovPct: r1(pct(us.to, poss)),
-    astTo: us.to ? Math.round(100 * us.a / us.to) / 100 : null,
-    spg: r1(us.stl / gp), bpg: r1(us.blk / gp), pfpg: r1(us.pf / gp),
-    pace: r1(poss / fortyMinPeriods), ortg: r1(100 * us.pts / poss), drtg: r1(100 * th.pts / poss), net: r1(100 * (us.pts - th.pts) / poss),
-    oppFgPct: r1(pct(th.fgm, th.fga)), oppFg3Pct: r1(pct(th.fg3m, th.fg3a)), oppEfg: r1(pct(th.fgm + 0.5 * th.fg3m, th.fga)),
-    oppTovPct: r1(pct(th.to, poss)), oppFtRate: r1(pct(th.fta, th.fga)), oppFg3aRate: r1(pct(th.fg3a, th.fga)),
-    poss: Math.round(poss / gp)
-  };
-}
-
-// Rank 1 = best. Ties share a rank.
-function rankAll(items, key, lowerIsBetter) {
-  const vals = items.filter(it => it.v[key] != null);
-  vals.sort((a, b) => (lowerIsBetter ? a.v[key] - b.v[key] : b.v[key] - a.v[key]));
-  const out = {};
-  vals.forEach((it, i) => {
-    const prev = vals[i - 1];
-    out[it.id] = prev && prev.v[key] === it.v[key] ? out[prev.id] : i + 1;
-  });
-  return { ranks: out, count: vals.length };
-}
-
-// ---- Player metrics -------------------------------------------------------
-const PLAYER_METRICS = {
-  ppg: 'Points', rpg: 'Rebounds', apg: 'Assists', spg: 'Steals', bpg: 'Blocks', topg: 'Turnovers', mpg: 'Minutes',
-  orpg: 'Off reb', drpg: 'Def reb', fgmPg: 'FG made', fgaPg: 'FG attempts', fgPct: 'FG%', fg3mPg: '3P made', fg3aPg: '3P attempts',
-  fg3Pct: '3P%', ftPct: 'FT%', ftaPg: 'FTA',
-  efg: 'eFG%', ts: 'TS%', usg: 'Usage %', astPct: 'AST%', orebPct: 'OREB%', drebPct: 'DREB%', stlPct: 'STL%', blkPct: 'BLK%',
-  astTo: 'AST/TO', gmsc: 'Game Score', pts40: 'Pts / 40', reb40: 'Reb / 40', ast40: 'Ast / 40', fg3aRate: '3PA rate', ftRate: 'FT rate'
-};
-const PLAYER_LOWER = new Set(['topg']);
-const PLAYER_NEUTRAL = new Set(['fg3aRate', 'ftRate', 'mpg', 'fgaPg', 'fg3aPg']);
-// Shooting % ranks need volume (per game): FG 3 att, 3P 1.5 att, FT 1.5 att.
-const PCT_MIN = { fgPct: ['fga', 3], efg: ['fga', 3], ts: ['fga', 3], fg3Pct: ['fg3a', 1.5], ftPct: ['fta', 1.5] };
+const TEAM_METRICS = C.TEAM_METRICS, PLAYER_METRICS = C.PLAYER_METRICS;
+const TEAM_LOWER = new Set(C.TEAM_LOWER), TEAM_NEUTRAL = new Set(C.TEAM_NEUTRAL);
+const PLAYER_LOWER = new Set(C.PLAYER_LOWER), PLAYER_NEUTRAL = new Set(C.PLAYER_NEUTRAL);
+const r1 = C.r1, pct = C.pct;
 
 function playerLine(ps, team, log, fields, games) {
-  const gp = n(ps.gp), min = n(ps.mins);
+  // Season line from the official usportshoops.ca totals.
   const [fgm, fga] = ma(ps.fg), [fg3m, fg3a] = ma(ps.fg3), [ftm, fta] = ma(ps.ft), [oreb, dreb] = ma(ps.orebDreb);
-  const reb = n(ps.reb), a = n(ps.a), to = n(ps.to), stl = n(ps.stl), blk = n(ps.blk), pf = n(ps.pf), pts = n(ps.pts);
-  const per = v => (gp ? r1(v / gp) : null);
-  const p40 = v => (min ? r1(40 * v / min) : null);
+  const s = { gp: n(ps.gp), gs: n(ps.gs), min: n(ps.mins), fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
+    reb: n(ps.reb), a: n(ps.a), to: n(ps.to), stl: n(ps.stl), blk: n(ps.blk), pf: n(ps.pf), pts: n(ps.pts) };
   const tt = team.teamTotals || {};
-  const tMin = n(tt.mins), [tFgm, tFga] = ma(tt.fg), tFta = ma(tt.ft)[1];
-  const tTo = n(tt.to);
-  const usg = min && tMin ? 100 * (fga + 0.44 * fta + to) * (tMin / 5) / (min * (tFga + 0.44 * tFta + tTo)) : null;
-  const astPct = min && tMin ? 100 * a / ((min / (tMin / 5)) * tFgm - fgm) : null;
-  const gmsc = gp ? (pts + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.7 * oreb + 0.3 * dreb + stl + 0.7 * a + 0.7 * blk - 0.4 * pf - to) / gp : null;
-  const out = {
-    gp, gs: n(ps.gs), min, mpg: per(min), pts, ppg: per(pts), reb, rpg: per(reb), orpg: per(oreb), drpg: per(dreb),
-    a, apg: per(a), to, topg: per(to), stl, spg: per(stl), blk, bpg: per(blk), pf, pfpg: per(pf),
-    fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb,
-    fgPct: r1(pct(fgm, fga)), fg3Pct: r1(pct(fg3m, fg3a)), ftPct: r1(pct(ftm, fta)), fgmPg: per(fgm), fgaPg: per(fga), fg3mPg: per(fg3m), fg3aPg: per(fg3a), ftaPg: per(fta),
-    efg: r1(pct(fgm + 0.5 * fg3m, fga)), ts: r1(pct(pts, 2 * (fga + 0.44 * fta))),
-    fg3aRate: r1(pct(fg3a, fga)), ftRate: r1(pct(fta, fga)),
-    astTo: to ? Math.round(100 * a / to) / 100 : null,
-    usg: r1(usg), astPct: astPct != null && astPct >= 0 ? r1(astPct) : null, gmsc: r1(gmsc),
-    pts40: p40(pts), reb40: p40(reb), ast40: p40(a)
-  };
+  const [tFgm, tFga] = ma(tt.fg);
+  const out = C.playerTotalsLine(s, { mins: n(tt.mins), fgm: tFgm, fga: tFga, fta: ma(tt.ft)[1], to: n(tt.to) });
 
   // From the box-score game log: rebound / steal / block rates, splits and highs.
   if (log && log.length && fields && fields.length) {
     const rows = log.map(r => Object.fromEntries(fields.map((f, i) => [f, r[i]])));
     const played = rows.filter(r => r.mins > 0);
     const sum = (list, k) => list.reduce((t, r) => t + (r[k] || 0), 0);
-    let tm = 0, pm = 0, tOreb = 0, tDreb = 0, oOreb = 0, oDreb = 0, oPoss = 0, oFga = 0, o3a = 0;
-    played.forEach(r => {
-      const g = games[r.g];
-      if (!g || !g.us || !g.them || !g.them.fga) return;
-      pm += r.mins; tm += g.us.mins || 200; tOreb += g.us.oreb; tDreb += g.us.dreb; oOreb += g.them.oreb; oDreb += g.them.dreb;
-      oPoss += possOf(g.them); oFga += g.them.fga; o3a += g.them.fg3a;
-    });
-    if (pm && tm) {
-      const share = (tm / 5) / pm;
-      out.orebPct = r1(100 * sum(played, 'oreb') * share / (tOreb + oDreb));
-      out.drebPct = r1(100 * sum(played, 'dreb') * share / (tDreb + oOreb));
-      out.stlPct = r1(100 * sum(played, 'stl') * share / oPoss);
-      out.blkPct = r1(100 * sum(played, 'blk') * share / (oFga - o3a));
-    }
+    Object.assign(out, C.playerRates(played, games));
     const split = list => {
       const k = list.length;
       if (!k) return null;

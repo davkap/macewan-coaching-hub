@@ -291,6 +291,13 @@ version, so changing a term changes its questions.
   DREB right after REB, AST next to TO. Attempts (FGA, 3PA) are ranked most-to-least without good/bad colours.
 - Tables (David, Nov 2026): MacEwan maroon on every other row, gold tint on every other column, name column
   and header row frozen (each table scrolls inside its own box, max 78% of the screen tall, so the header can stick).
+- Weekends (David, Dec 2026): the "When" picker on `team-stats.html` (Whole season, Last weekend, Last 2/3
+  weekends, Pick weekends…; weeks Monday–Sunday as in the Database) plus "Games" (all / Canada West only) apply to
+  both tabs. Picked weekends are worked out in the browser from `data/games/<slug>.json` with `cw-calc.js`
+  (`GriffinCWCalc.compute`): the same formulas the build uses for the season (`scripts/build_cw_stats.js` requires
+  `cw-calc.js`, so change formulas there only). In weekends, W-L and ranks come from those games' box scores and a
+  player qualifies with half his team's games in them and 10+ minutes a game. Whole season keeps the official records'
+  win % and the official player totals (Canada West only adds player lines up from the box scores).
 - Qualified for player ranks: half his team's games and 10+ minutes a game; shooting % ranks also
   need volume (`PCT_MIN` in `scripts/build_cw_stats.js`).
 - `cw-stats.js` (`GriffinCW`) is shared: it draws the "Canada West team stats & ranks" panel above

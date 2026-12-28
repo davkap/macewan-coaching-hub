@@ -291,8 +291,9 @@ version, so changing a term changes its questions.
   DREB right after REB, AST next to TO. Attempts (FGA, 3PA) are ranked most-to-least without good/bad colours.
 - Tables (David, Nov 2026): MacEwan maroon on every other row, gold tint on every other column, name column
   and header row frozen (each table scrolls inside its own box, max 78% of the screen tall, so the header can stick).
-- Weekends (David, Dec 2026): the "When" picker on `team-stats.html` (Whole season, Last weekend, Last 2/3
-  weekends, Pick weekends…; weeks Monday–Sunday as in the Database) plus "Games" (all / Canada West only) apply to
+- Weekends (David, Dec 2026): the "When" picker on `team-stats.html` (Whole season, each weekend with games by its
+  dates, newest first, or "Several weekends" to tick any; weeks Monday–Sunday as in the Database; David asked for dates, not
+  "last weekend") plus "Games" (all / Canada West only) apply to
   both tabs. Picked weekends are worked out in the browser from `data/games/<slug>.json` with `cw-calc.js`
   (`GriffinCWCalc.compute`): the same formulas the build uses for the season (`scripts/build_cw_stats.js` requires
   `cw-calc.js`, so change formulas there only). In weekends, W-L and ranks come from those games' box scores and a

@@ -105,10 +105,6 @@
     <div class="bar">
       <label>When <select id="win">
         <option value="season">Whole season</option>
-        <option value="last1">Last weekend</option>
-        <option value="last2">Last 2 weekends</option>
-        <option value="last3">Last 3 weekends</option>
-        <option value="pick">Pick weekends…</option>
       </select></label>
       <label>Games <select id="scope"><option value="all">All U Sports games</option><option value="conf">Canada West games only</option></select></label>
     </div>
@@ -223,17 +219,26 @@
   function pickedWeeks() {
     const scope = $('scope').value;
     const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0);
-    const m = /^last(\d)$/.exec(st.win);
-    if (m) return list.slice(-(+m[1])).map(w => w.key);
+    if (st.win.indexOf('wk:') === 0) { const k = st.win.slice(3); return list.some(w => w.key === k) ? [k] : []; }
     if (st.win === 'pick') return st.weeks.filter(k => list.some(w => w.key === k));
     return null;
+  }
+  // The When menu (David, Dec 2026): the actual weekends with games, newest first, by date.
+  function drawWhen() {
+    const scope = $('scope').value;
+    const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0).slice().reverse();
+    if (st.win.indexOf('wk:') === 0 && !list.some(w => 'wk:' + w.key === st.win)) st.win = 'season';
+    $('win').innerHTML = '<option value="season">Whole season</option>' +
+      list.map(w => `<option value="wk:${w.key}">Weekend of ${esc(w.label)}</option>`).join('') +
+      (list.length > 1 ? '<option value="pick">Several weekends (tick them)…</option>' : '');
+    $('win').value = st.win;
   }
   function drawWeeks() {
     const box = $('weeks');
     box.hidden = st.win !== 'pick';
     if (box.hidden) return;
     const scope = $('scope').value;
-    const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0);
+    const list = WEEKS.filter(w => (scope === 'conf' ? w.confGames : w.games) > 0).slice().reverse();
     box.innerHTML = list.length ? list.map(w => `<label><input type="checkbox" value="${w.key}"${st.weeks.indexOf(w.key) >= 0 ? ' checked' : ''}> ${esc(w.label)} <span class="gc">${scope === 'conf' ? w.confGames : w.games} games</span></label>`).join('')
       : '<span class="gc">No games yet.</span>';
     box.querySelectorAll('input').forEach(i => i.onchange = () => {
@@ -244,7 +249,7 @@
     const scope = $('scope').value;
     st.scope = scope;
     const keys = pickedWeeks();
-    if (!keys && scope === 'all') { W = null; }
+    if (!keys && scope === 'all') { W = null; loadGames().then(drawWhen); }
     else {
       $('showing').textContent = 'Working out the stats…';
       await loadGames();
@@ -256,7 +261,7 @@
       W.players.forEach(p => { const s = info.get(p.team + '|' + p.name) || {}; p.num = s.num || ''; p.pos = s.pos || ''; });
       W.keys = ks;
     }
-    drawWeeks();
+    drawWhen(); drawWeeks();
     const labels = (W && W.keys ? W.keys : []).map(k => (WEEKS.find(w => w.key === k) || {}).label).filter(Boolean);
     $('qualNote').textContent = W
       ? 'Qualified players: played at least half of his team\'s games in the games picked and 10+ minutes a game. Shooting % ranks also need 3+ FG, 1.5+ 3PT or 1.5+ FT attempts a game. Picking one team shows his whole roster. Player lines here are added up from the box scores.'
@@ -347,7 +352,8 @@
     chips($('playerViews'), PLAYER_VIEWS, st.pView, pickP);
     document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
     $('showRanksT').onchange = drawTeams;
-    $('win').value = st.win; $('scope').value = st.scope || 'all';
+    if (!/^(season|pick|wk:\d{4}-\d\d-\d\d)$/.test(st.win || '')) st.win = 'season';   // old "last weekend" choices
+    $('scope').value = st.scope || 'all';
     $('win').onchange = () => { st.win = $('win').value; st.limit = 50; recompute(); };
     $('scope').onchange = () => { st.limit = 50; recompute(); };
     ['teamFilter', 'posFilter', 'qualOnly', 'showRanksP'].forEach(id => $(id).onchange = () => { st.limit = 50; drawPlayers(); });

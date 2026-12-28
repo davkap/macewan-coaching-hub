@@ -211,8 +211,8 @@
       const label = ds.length === 1 || +a === +b ? MON[a.getUTCMonth()] + ' ' + a.getUTCDate()
         : a.getUTCMonth() === b.getUTCMonth() ? MON[a.getUTCMonth()] + ' ' + a.getUTCDate() + '–' + b.getUTCDate()
         : MON[a.getUTCMonth()] + ' ' + a.getUTCDate() + ' – ' + MON[b.getUTCMonth()] + ' ' + b.getUTCDate();
-      // Each game is in two teams' files, so halve the count.
-      return { key: w.key, label, games: Math.round(w.ids.size / 2) || w.ids.size, confGames: Math.round(w.conf.size / 2) };
+      // A game is in both teams' files under the same id, so the set counts it once.
+      return { key: w.key, label, games: w.ids.size, confGames: w.conf.size };
     });
     return out;
   }

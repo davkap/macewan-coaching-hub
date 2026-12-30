@@ -5,6 +5,7 @@
   <script src="../offseason-sc-app/tracking-config.js"></script>
   <script src="../site-tracking.js"></script>
   <script src="coaches-lock.js"></script>
+  <script src="plan-import.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="/site-responsive.css">
@@ -751,6 +752,29 @@
       background: rgba(209, 173, 125, 0.05);
     }
 
+    /* Upload a practice plan (David, Dec 2026) */
+    .pi-card { max-width: 860px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    .pi-drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--mute); font-size: 13px; cursor: pointer; }
+    .pi-drop.over { border-color: var(--accent2); background: rgba(209,173,125,0.06); }
+    .pi-drop strong { color: var(--accent2); }
+    .pi-paste { width: 100%; box-sizing: border-box; min-height: 90px; font-size: 12px; background: var(--bg); color: var(--text, #fff); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
+    .pi-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .pi-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--mute); font-weight: 600; }
+    .pi-fields input, .pi-fields textarea, .pi-row input, .pi-row textarea { font-size: 12px; background: var(--bg); color: var(--text, #fff); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font-family: inherit; }
+    .pi-rows { display: flex; flex-direction: column; gap: 6px; }
+    .pi-row { display: grid; grid-template-columns: 26px 58px 1fr 1.3fr; gap: 6px; align-items: start; }
+    .pi-row.off { opacity: 0.45; }
+    .pi-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 6px; accent-color: var(--accent); }
+    .pi-row textarea { min-height: 30px; resize: vertical; }
+    .pi-row .guess { border-color: #e0a800; background: rgba(224,168,0,0.12); }
+    .pi-warn { font-size: 12px; color: #f0c36a; background: rgba(224,168,0,0.08); border-left: 3px solid #e0a800; padding: 8px 10px; border-radius: 4px; }
+    .pi-total { font-size: 12px; color: var(--mute); }
+    @media (max-width: 640px) {
+      .pi-row { grid-template-columns: 26px 54px 1fr; }
+      .pi-row textarea { grid-column: 2 / -1; }
+    }
+    .btn-bank { background: transparent; border: 1px solid var(--accent2); color: var(--accent2); }
+
     /* POPUP Modal for copying markdown/json */
     .modal {
       position: fixed;
@@ -1207,7 +1231,8 @@
         
         <!-- Add Drill Form (Hidden by default) -->
         <div id="addDrillFormContainer" style="display:none; border:1px solid var(--line); padding:12px; border-radius:6px; margin-bottom:12px; background: rgba(255,255,255,0.02);">
-          <h3 style="margin-top:0; margin-bottom:10px; font-size:13px; color:var(--accent);">Add Custom Drill to Bank</h3>
+          <h3 style="margin-top:0; margin-bottom:10px; font-size:13px; color:var(--accent2);">Add a drill to the staff drill bank</h3>
+          <p style="margin:0 0 8px; font-size:11px; color:var(--mute);">Tip: tap ⭐ on any activity in your plan to fill this in from it. Drills saved here are shared with every coach.</p>
           
           <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
             <div style="display:flex; gap:8px;">
@@ -1218,7 +1243,9 @@
               <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
                 <label style="font-weight:600;">Category *</label>
                 <select id="newDrillCategory" style="font-size:12px; padding:4px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; height: 26px;">
+                  <option value="Warm-up">Warm-up</option>
                   <option value="Shooting">Shooting</option>
+                  <option value="Offense">Offense</option>
                   <option value="Transition">Transition</option>
                   <option value="Defense">Defense</option>
                   <option value="Scrimmage">Scrimmage</option>
@@ -1265,10 +1292,13 @@
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;" id="drillBankFilters">
             <button class="player-btn-toggle active" onclick="filterDrillBankCategory('All', this)">All</button>
+            <button class="player-btn-toggle" onclick="filterDrillBankCategory('Warm-up', this)">Warm-up</button>
             <button class="player-btn-toggle" onclick="filterDrillBankCategory('Shooting', this)">Shooting</button>
+            <button class="player-btn-toggle" onclick="filterDrillBankCategory('Offense', this)">Offense</button>
             <button class="player-btn-toggle" onclick="filterDrillBankCategory('Transition', this)">Transition</button>
             <button class="player-btn-toggle" onclick="filterDrillBankCategory('Defense', this)">Defense</button>
             <button class="player-btn-toggle" onclick="filterDrillBankCategory('Scrimmage', this)">Scrimmage</button>
+            <button class="player-btn-toggle" onclick="filterDrillBankCategory('Other', this)">Other</button>
           </div>
           <!-- Drill List -->
           <div class="drill-bank-list" id="drillBankList" style="display:flex; flex-direction:column; gap:10px; max-height: 280px; overflow-y: auto; padding-right:4px;">
@@ -1281,7 +1311,10 @@
       <div class="section-card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--line);">
           <h2 style="margin:0; border:none; padding:0;">Practice Activities (Grid)</h2>
-          <button class="btn btn-secondary" style="padding: 4px 8px; font-size:11px;" onclick="addDrillItem()">+ Add Row</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn" id="btnUploadPlan" style="padding: 4px 8px; font-size:11px; background:var(--accent2); color:#000; border-color:var(--accent2);" onclick="openPlanImport()">📥 Upload a plan</button>
+            <button class="btn btn-secondary" style="padding: 4px 8px; font-size:11px;" onclick="addDrillItem()">+ Add Row</button>
+          </div>
         </div>
         <div id="drillListContainer">
           <!-- Dynamically populated drill inputs -->
@@ -1295,6 +1328,7 @@
           <button class="btn btn-primary" onclick="savePlanToStorage()">Save as Draft</button>
           <button class="btn btn-secondary" style="background:var(--accent2); color:#000; border-color:var(--accent2);" onclick="saveAsTemplate()">Save as Template</button>
           <button class="btn" onclick="exportJSON()">Export JSON</button>
+          <button class="btn" id="btnUploadPlan2" onclick="openPlanImport()">📥 Upload a plan (Word, PDF, Excel…)</button>
           <button class="btn" onclick="triggerImportFile()">Import JSON</button>
           <input type="file" id="importFile" style="display:none;" accept=".json" onchange="importJSON(event)">
           <button class="btn btn-secondary" onclick="exportMarkdown()">Copy Markdown</button>
@@ -1455,6 +1489,52 @@
     </div>
   </div>
 
+  <!-- UPLOAD A PRACTICE PLAN (David, Dec 2026) -->
+  <div class="modal" id="planImportModal">
+    <div class="modal-card pi-card">
+      <button class="modal-close" onclick="closePlanImport()">×</button>
+      <h3>📥 Upload a practice plan</h3>
+      <div id="piStep1" style="display:flex; flex-direction:column; gap:10px;">
+        <p style="font-size:12px; color:var(--mute); margin:0;">Upload a plan written in Word, Google Docs (File → Download as Word or PDF), PDF, Excel / Google Sheets / CSV, or a text file. Or copy the plan and paste it below. You'll check what was read before it goes into the builder.</p>
+        <div class="pi-drop" id="piDrop" onclick="document.getElementById('piFile').click()">
+          <strong>Choose a file</strong> or drop it here<br><span style="font-size:11px;">.docx · .pdf · .xlsx · .csv · .txt · builder .json</span>
+        </div>
+        <input type="file" id="piFile" class="no-disable" style="display:none" accept=".docx,.pdf,.xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt,.md,.json,.htm,.html">
+        <textarea id="piPaste" class="pi-paste no-disable" placeholder="…or paste the plan here. One activity per line, with its minutes or start time, for example:&#10;4:00 Warm up&#10;4:10 Shell drill - jump to the ball&#10;10 min Snap shooting"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <span id="piStatus" style="flex:1; font-size:12px; color:var(--mute); align-self:center;"></span>
+          <button class="btn btn-primary" onclick="piReadPaste()">Read pasted plan</button>
+        </div>
+      </div>
+      <div id="piStep2" style="display:none; flex-direction:column; gap:12px;">
+        <div id="piWarn"></div>
+        <div class="pi-fields">
+          <label>Date <input type="date" id="piDate" class="no-disable"></label>
+          <label>Start time <input type="text" id="piStart" class="no-disable" placeholder="04:00 PM"></label>
+          <label>Practice time <input type="text" id="piRange" class="no-disable" placeholder="4:00 PM - 6:00 PM"></label>
+          <label>Week <input type="text" id="piWeek" class="no-disable"></label>
+          <label style="grid-column: 1 / -1;">Objective <input type="text" id="piObjective" class="no-disable"></label>
+          <label>News / announcements <textarea id="piNews" rows="2" class="no-disable"></textarea></label>
+          <label>Defensive terms <textarea id="piDef" rows="2" class="no-disable"></textarea></label>
+          <label>Offensive terms <textarea id="piOff" rows="2" class="no-disable"></textarea></label>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px;">Activities <span style="font-weight:400; color:var(--mute); font-size:11px;">(untick a row to leave it out; fix anything that was read wrong)</span></strong>
+          <span class="pi-total" id="piTotal"></span>
+        </div>
+        <div class="pi-rows" id="piRows"></div>
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <button class="btn" onclick="piBack()">← Pick another file</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary" onclick="piApply('append')">Add to the end of my plan</button>
+            <button class="btn btn-primary" onclick="piApply('replace')">Fill the builder with this plan</button>
+          </div>
+        </div>
+        <p style="font-size:11px; color:var(--mute); margin:0;">"Fill the builder" replaces today's activities and the header details above (the roster stays as it is). Undo (Ctrl+Z) puts the old plan back.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- JAVASCRIPT LOGIC -->
   <script>
     // State storage
@@ -1607,6 +1687,7 @@
       renderDrillList();
       renderPreview();
       renderDrillBank();
+      syncDrillBank();   // the staff's shared drills from the site
       checkPlayerReadOnlyMode();
 
       // Listen for window resize to fit the paper document
@@ -1632,14 +1713,14 @@
         const hideIds = [
           'btnAddActivity', 'btnSavePlan', 'btnSaveTemplate', 'btnPublishPlan',
           'btnClearPlan', 'btnUndo', 'btnRedo', 'btnEditRoster', 'btnToggleAddDrill',
-          'rosterManagerNav'
+          'rosterManagerNav', 'btnUploadPlan', 'btnUploadPlan2'
         ];
         hideIds.forEach(id => {
           const el = document.getElementById(id);
           if (el) el.style.display = 'none';
         });
 
-        document.querySelectorAll('.drag-handle, .btn-delete-activity, #customPlayerForm, #rosterMemoryActions').forEach(el => {
+        document.querySelectorAll('.drag-handle, .btn-delete-activity, .btn-bank, #customPlayerForm, #rosterMemoryActions').forEach(el => {
           if (el) el.style.display = 'none';
         });
       }
@@ -2204,6 +2285,14 @@
         btnDel.innerText = "×";
         btnDel.onclick = () => deleteDrill(index);
 
+        const btnBank = document.createElement("button");
+        btnBank.className = "btn btn-bank";
+        btnBank.style.padding = "4px 8px";
+        btnBank.innerText = "⭐";
+        btnBank.title = "Save this activity to the drill bank";
+        btnBank.onclick = () => bankFromActivity(index);
+
+        actionsDiv.appendChild(btnBank);
         actionsDiv.appendChild(btnUp);
         actionsDiv.appendChild(btnDown);
         actionsDiv.appendChild(btnDel);
@@ -3123,6 +3212,41 @@
     let addDrillFormVisible = false;
     let isCheckingVideo = false;
 
+    // ===== Shared drill bank (David, Dec 2026) =====
+    // Coaches' drills are saved on the site (Blobs key practice_drill_bank, through save-content /
+    // get-content) so every coach and device sees the same bank. localStorage mbb_custom_drills is
+    // only a copy for offline use. Drills that were saved on one device before this are added once.
+    const DRILL_BANK_KEY = 'practice_drill_bank';
+    function readLocalDrills() { try { return JSON.parse(localStorage.getItem('mbb_custom_drills') || '[]') || []; } catch (e) { return []; } }
+    function writeLocalDrills(list) { try { localStorage.setItem('mbb_custom_drills', JSON.stringify(list)); } catch (e) {} }
+    async function fetchSharedDrills() {
+      const r = await fetch('/.netlify/functions/get-content?key=' + DRILL_BANK_KEY + '&t=' + Date.now(), { cache: 'no-store' });
+      if (r.status === 404) return [];
+      if (!r.ok) throw new Error('server ' + r.status);
+      const j = await r.json();
+      const c = typeof j.content === 'string' ? JSON.parse(j.content || '[]') : j.content;
+      return Array.isArray(c) ? c : [];
+    }
+    async function saveSharedDrills(list) {
+      const r = await fetch('/.netlify/functions/save-content', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: DRILL_BANK_KEY, content: JSON.stringify(list) }) });
+      if (!r.ok) throw new Error('server ' + r.status);
+      writeLocalDrills(list);
+    }
+    const drillKey = d => String(d.name || '').trim().toLowerCase();
+    async function syncDrillBank() {
+      try {
+        const shared = await fetchSharedDrills();
+        const have = new Set(shared.map(drillKey));
+        const localOnly = readLocalDrills().filter(d => d && d.name && !have.has(drillKey(d)) && !DRILL_BANK.some(b => drillKey(b) === drillKey(d)));
+        if (localOnly.length && isCoachOrAdminPP()) await saveSharedDrills(shared.concat(localOnly.map(d => Object.assign({}, d, { custom: true }))));
+        else writeLocalDrills(shared);
+      } catch (e) { console.warn('Drill bank: using this device\'s copy', e); }
+      renderDrillBank();
+    }
+    function isCoachOrAdminPP() {
+      return typeof window.isCoachOrAdmin === 'function' ? window.isCoachOrAdmin() : (sessionStorage.getItem('griffin_hub_role') === 'coach' || sessionStorage.getItem('griffin_hub_role') === 'admin' || sessionStorage.getItem('griffin_coaches_authorized') === 'true');
+    }
+
     // Load custom drills from Local Storage and merge with defaults
     function getDrillBank() {
       const customRaw = localStorage.getItem("mbb_custom_drills");
@@ -3245,16 +3369,23 @@
         }
       }
 
-      // Save to localStorage custom drills
-      const customRaw = localStorage.getItem("mbb_custom_drills");
-      let customDrills = [];
-      if (customRaw) {
-        try {
-          customDrills = JSON.parse(customRaw);
-        } catch(e) {}
+      // Save to the shared drill bank (latest copy from the server, so other coaches' drills stay).
+      statusEl.innerText = "Saving to the drill bank…";
+      statusEl.style.color = "var(--accent2)";
+      try {
+        const shared = await fetchSharedDrills();
+        if (shared.some(d => drillKey(d) === name.toLowerCase())) {
+          statusEl.innerText = "";
+          alert(`A drill named "${name}" was just added by another coach.`);
+          writeLocalDrills(shared); renderDrillBank();
+          return;
+        }
+        await saveSharedDrills(shared.concat([newDrill]));
+      } catch (e) {
+        // Offline: keep it on this device; it is shared the next time the page loads online.
+        const local = readLocalDrills(); local.push(newDrill); writeLocalDrills(local);
+        alert("Couldn't reach the site, so the drill is saved on this device for now. It will be shared with the staff next time this page opens online.");
       }
-      customDrills.push(newDrill);
-      localStorage.setItem("mbb_custom_drills", JSON.stringify(customDrills));
 
       // Reset form
       document.getElementById("newDrillName").value = "";
@@ -3266,22 +3397,62 @@
 
       toggleAddDrillForm();
       renderDrillBank();
-      alert(`Drill "${name}" successfully added to your Drill Bank!`);
+      showToast(`⭐ "${name}" added to the staff drill bank`);
     }
 
-    function deleteCustomDrill(name) {
-      if (!confirm(`Are you sure you want to delete the custom drill "${name}" from your drill bank?`)) return;
-      const customRaw = localStorage.getItem("mbb_custom_drills");
-      if (customRaw) {
-        try {
-          let customDrills = JSON.parse(customRaw);
-          customDrills = customDrills.filter(d => d.name !== name);
-          localStorage.setItem("mbb_custom_drills", JSON.stringify(customDrills));
-          renderDrillBank();
-        } catch(e) {
-          console.error(e);
-        }
+    async function deleteCustomDrill(name) {
+      if (!confirm(`Delete "${name}" from the staff drill bank? It is removed for every coach.`)) return;
+      const k = name.trim().toLowerCase();
+      try {
+        const shared = await fetchSharedDrills();
+        await saveSharedDrills(shared.filter(d => drillKey(d) !== k));
+      } catch (e) {
+        alert("Couldn't reach the site, so the drill wasn't deleted. Try again when you're online.");
+        return;
       }
+      renderDrillBank();
+    }
+
+    // ⭐ on a practice activity: open the Add Drill form filled in from that activity.
+    function guessDrillCategory(text) {
+      const t = text.toLowerCase();
+      if (/warm|dynamic|stretch|activation|intro/.test(t)) return 'Warm-up';
+      if (/shoot|shot|celtic|star|form|free throw|\bft\b|spot/.test(t)) return 'Shooting';
+      if (/transition|fast break|weave|3-on-2|2-on-1|tran|go-yo|outlet/.test(t)) return 'Transition';
+      if (/defen|shell|closeout|close-out|help|rotation|nail|box out|zone d|press break/.test(t)) return 'Defense';
+      if (/\b(5v5|4v4|3v3|2v2|5 ?on ?5|4 ?on ?4|scrimmage|keeps|live|cut-?throat|2 ?min games?)\b/.test(t)) return 'Scrimmage';
+      if (/install|offen|split|snap|catch n go|motion|set|zone o|pnr|pick/.test(t)) return 'Offense';
+      return 'Other';
+    }
+    function bankFromActivity(index) {
+      const a = currentPlan.activities[index];
+      if (!a || !String(a.activity || '').trim()) { alert('Give this activity a name first.'); return; }
+      const name = a.activity.trim();
+      if (getDrillBank().some(d => drillKey(d) === name.toLowerCase())) { showToast(`"${name}" is already in the drill bank`); return; }
+      // Notes written by "+ Add to Plan" come back apart: Objective / Coaching Points / Video.
+      const lines = String(a.notes || '').split('\n').map(l => l.trim()).filter(Boolean);
+      let desc = [], points = [], video = '', inPoints = false;
+      lines.forEach(l => {
+        const url = l.match(/https?:\/\/\S+/);
+        if (/^video\s*:/i.test(l) && url) { video = url[0]; return; }
+        if (!video && url && /youtu|hudl|vimeo/.test(url[0])) { video = url[0]; l = l.replace(url[0], '').trim(); if (!l) return; }
+        if (/^coaching points?\s*:?\s*$/i.test(l)) { inPoints = true; return; }
+        if (/^objective\s*:/i.test(l)) { desc.push(l.replace(/^objective\s*:\s*/i, '')); return; }
+        if (inPoints || /^[-•*]\s+/.test(l)) { points.push(l.replace(/^[-•*]\s+/, '')); return; }
+        desc.push(l);
+      });
+      if (!addDrillFormVisible) toggleAddDrillForm();
+      if (drillBankCollapsed) toggleDrillBankCollapse();
+      document.getElementById('newDrillName').value = name;
+      document.getElementById('newDrillCategory').value = guessDrillCategory(name + ' ' + a.notes);
+      document.getElementById('newDrillDuration').value = parseInt(a.duration) || 10;
+      document.getElementById('newDrillVideo').value = video;
+      document.getElementById('newDrillDesc').value = desc.join(' · ') || name;
+      document.getElementById('newDrillPoints').value = points.join('\n');
+      const form = document.getElementById('addDrillFormContainer');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('addDrillStatus').innerText = 'Filled in from your plan: check it, then Save Drill.';
+      document.getElementById('addDrillStatus').style.color = 'var(--accent2)';
     }
 
     function filterDrillBankCategory(cat, btnEl) {
@@ -3425,6 +3596,104 @@
       const container = document.getElementById("drillListContainer");
       container.scrollTop = container.scrollHeight;
     }
+
+
+    // ===== Upload a practice plan (David, Dec 2026) =====
+    // plan-import.js (GriffinPlanImport) reads the file; the coach checks it here, then it fills the builder.
+    let piPlan = null;
+    function openPlanImport() {
+      piBack();
+      document.getElementById('piPaste').value = '';
+      document.getElementById('piStatus').textContent = '';
+      document.getElementById('planImportModal').classList.add('active');
+    }
+    function closePlanImport() { document.getElementById('planImportModal').classList.remove('active'); }
+    function piBack() {
+      document.getElementById('piStep1').style.display = 'flex';
+      document.getElementById('piStep2').style.display = 'none';
+      document.getElementById('piFile').value = '';
+    }
+    async function piReadFile(file) {
+      if (!file) return;
+      const st = document.getElementById('piStatus');
+      st.style.color = 'var(--mute)';
+      st.textContent = 'Reading ' + file.name + '…';
+      try { piShow(await GriffinPlanImport.fromFile(file)); st.textContent = ''; }
+      catch (e) { st.style.color = '#f08080'; st.textContent = e.message || String(e); }
+    }
+    function piReadPaste() {
+      const t = document.getElementById('piPaste').value;
+      const st = document.getElementById('piStatus');
+      if (!t.trim()) { st.textContent = 'Paste the plan first, or choose a file.'; return; }
+      piShow(GriffinPlanImport.fromText(t));
+    }
+    function piShow(plan) {
+      piPlan = plan;
+      plan.activities.forEach(a => { a.include = true; });
+      const set = (id, v) => { document.getElementById(id).value = v || ''; };
+      set('piDate', plan.date); set('piStart', plan.startTime); set('piRange', plan.timeRange); set('piWeek', plan.week);
+      set('piObjective', plan.objective); set('piNews', plan.news); set('piDef', plan.defTerms); set('piOff', plan.offTerms);
+      document.getElementById('piWarn').innerHTML = (plan.warnings || []).map(w => `<div class="pi-warn">${escapeHtmlPI(w)}</div>`).join('');
+      piRenderRows();
+      document.getElementById('piStep1').style.display = 'none';
+      document.getElementById('piStep2').style.display = 'flex';
+    }
+    function escapeHtmlPI(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    function piRenderRows() {
+      const box = document.getElementById('piRows');
+      box.innerHTML = '';
+      piPlan.activities.forEach((a, i) => {
+        const row = document.createElement('div');
+        row.className = 'pi-row' + (a.include ? '' : ' off');
+        row.innerHTML = `<input type="checkbox" class="no-disable" ${a.include ? 'checked' : ''} title="Include this activity">
+          <input type="number" class="no-disable${a.guessed ? ' guess' : ''}" min="0" max="240" value="${a.duration}" title="Minutes">
+          <input type="text" class="no-disable" value="${escapeHtmlPI(a.activity)}" placeholder="Activity">
+          <textarea class="no-disable" rows="1" placeholder="Notes">${escapeHtmlPI(a.notes)}</textarea>`;
+        const [cb, dur, act, notes] = row.querySelectorAll('input, textarea');
+        cb.onchange = () => { a.include = cb.checked; row.classList.toggle('off', !a.include); piTotal(); };
+        dur.oninput = () => { a.duration = parseInt(dur.value) || 0; a.guessed = false; dur.classList.remove('guess'); piTotal(); };
+        act.oninput = () => { a.activity = act.value; };
+        notes.oninput = () => { a.notes = notes.value; };
+        box.appendChild(row);
+      });
+      piTotal();
+    }
+    function piTotal() {
+      const on = piPlan.activities.filter(a => a.include);
+      const min = on.reduce((t, a) => t + (a.duration || 0), 0);
+      document.getElementById('piTotal').textContent = `${on.length} activities · ${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
+    }
+    function piApply(mode) {
+      const acts = piPlan.activities.filter(a => a.include && (a.activity || '').trim())
+        .map(a => ({ duration: parseInt(a.duration) || 0, activity: a.activity.trim(), notes: (a.notes || '').trim() }));
+      if (!acts.length) { alert('There are no activities to add.'); return; }
+      saveStateHistory();
+      if (mode === 'replace') {
+        const v = id => document.getElementById(id).value.trim();
+        currentPlan.activities = acts;
+        if (v('piDate')) { currentPlan.date = v('piDate'); currentPlan.day = getDayOfWeekFromDate(currentPlan.date) || currentPlan.day; }
+        if (v('piStart')) currentPlan.startTime = v('piStart');
+        if (v('piRange')) currentPlan.timeRange = v('piRange');
+        if (v('piWeek')) currentPlan.week = v('piWeek');
+        currentPlan.objective = v('piObjective') || currentPlan.objective;
+        currentPlan.news = v('piNews') || currentPlan.news;
+        currentPlan.defTerms = v('piDef') || currentPlan.defTerms;
+        currentPlan.offTerms = v('piOff') || currentPlan.offTerms;
+      } else {
+        currentPlan.activities = currentPlan.activities.concat(acts);
+      }
+      applyStateToUI();
+      saveStateHistory();
+      closePlanImport();
+      showToast(mode === 'replace' ? `📥 Plan loaded: ${acts.length} activities` : `📥 Added ${acts.length} activities`);
+    }
+    (function wirePlanImport() {
+      const drop = document.getElementById('piDrop');
+      document.getElementById('piFile').addEventListener('change', e => piReadFile(e.target.files[0]));
+      ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+      ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+      drop.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) piReadFile(f); });
+    })();
 
     // Dynamic print filename controller using document.title
     let originalTitle = document.title;

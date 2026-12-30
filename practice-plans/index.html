@@ -1707,6 +1707,8 @@
         // Disable input fields except plan selection dropdowns
         const inputs = document.querySelectorAll('input, textarea, select');
         inputs.forEach(el => {
+          // Never lock the login screen's own boxes (Dec 2026: logged-out coaches couldn't log in here).
+          if (el.closest('#griffin-lock-overlay')) return;
           if (el.id !== 'savedPlansSelect' && el.id !== 'libPlanSelect' && !el.classList.contains('no-disable')) {
             el.readOnly = true;
             el.disabled = true;

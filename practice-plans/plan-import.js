@@ -61,7 +61,7 @@
       for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i);
         const tc = await page.getTextContent();
-        rows.push(...pdfItemsToRows(tc.items));
+        rows.push(...pdfItemsToRows(tc.items, i));
       }
       if (!rows.length) throw new Error('This PDF has no text in it (it may be a scan or a photo). Export it from Word or Google Docs as a PDF, or paste the plan text instead.');
       return { rows };
@@ -111,7 +111,7 @@
   }
 
   // PDF text items → rows by line (same height), cells where there is a wide gap.
-  function pdfItemsToRows(items) {
+  function pdfItemsToRows(items, pageNo) {
     const lines = [];
     items.filter(it => it.str && it.str.trim()).forEach(it => {
       const x = it.transform[4], y = it.transform[5], w = it.width || 0, h = Math.abs(it.transform[3]) || 10;
@@ -120,16 +120,22 @@
       line.parts.push({ x, w, s: it.str });
     });
     lines.sort((a, b) => b.y - a.y);
+    const page = pageNo || 0;
     return lines.map(l => {
       l.parts.sort((a, b) => a.x - b.x);
-      const cells = []; let cur = '', end = null;
+      const cells = [], xs = []; let cur = '', end = null, x0 = null;
       l.parts.forEach(p => {
-        if (end != null && p.x - end > Math.max(14, l.h * 1.2)) { cells.push(cur); cur = ''; }
+        if (end != null && p.x - end > Math.max(14, l.h * 1.2)) { cells.push(cur); xs.push(x0); cur = ''; x0 = null; }
         else if (end != null && p.x - end > 1 && cur && !/\s$/.test(cur)) cur += ' ';
+        if (x0 == null) x0 = p.x;
         cur += p.s; end = p.x + p.w;
       });
-      cells.push(cur);
-      return cells.map(clean).filter(Boolean);
+      cells.push(cur); xs.push(x0);
+      // Keep where each cell sits, for the builder's own printout (columns, centred labels).
+      const keep = cells.map((c, i) => [clean(c), xs[i]]).filter(c => c[0]);
+      const row = keep.map(c => c[0]);
+      row.xs = keep.map(c => c[1]); row.y = l.y; row.page = page;
+      return row;
     }).filter(r => r.length);
   }
 
@@ -204,6 +210,7 @@
   }
 
   function parseRows(rows) {
+    if (looksLikeBuilderPrint(rows)) return parseBuilderPrint(rows);
     const out = { activities: [], warnings: [] };
     const fieldsSeen = {};
     let cols = null;            // column map from a header row
@@ -376,13 +383,121 @@
     return out;
   }
 
+  // ---- The builder's own printout (Print Plan → Save as PDF) ----
+  // Its layout: SEASON / WEEK / DAY / DATE / TIME boxes, AVAILABLE / UNAVAILABLE / TEAM A-C / OBJECTIVE /
+  // NEWS rows (labels centred beside lists that can wrap), two key-term columns side by side, then a
+  // TIME | ACTIVITY | NOTES table where each time is three lines ("11:00 AM-", "12:15", "(75 MIN)").
+  const isJunk = r => {
+    const t = r.join(' ');
+    return /^https?:\/\//.test(r[0]) || /^\d{1,2}\/\d{1,2}\/\d{2},\s*\d{1,2}:\d{2}/.test(r[0]) || /^MACEWAN UNIVERSITY$/i.test(t) ||
+      /PRACTICE PLAN$/i.test(t) && /BASKETBALL/i.test(t) || /STAFFSHEET|MACEWANGRIFFINSBASKETBALL/i.test(t.replace(/\s+/g, '')) || /^\d+\/\d+$/.test(t);
+  };
+  function looksLikeBuilderPrint(rows) {
+    return rows.some(r => /NOTES \/ DETAILS/i.test(r.join(' '))) && rows.some(r => r.join(' ').toUpperCase().replace(/\s+/g, ' ') === 'SEASON WEEK DAY DATE TIME');
+  }
+  const names = t => clean(String(t || '').replace(/^roster:\s*/i, '')).split(/\s*,\s*/).map(clean).filter(n => n && !/^(none|n\/a|-)$/i.test(n));
+  function parseBuilderPrint(rows0) {
+    const rows = rows0.filter(r => !isJunk(r)).map(r => { const keep = r.map((c, i) => [c, r.xs ? r.xs[i] : i]).filter(c => !/^https?:\/\//.test(c[0]) && !/^\d+\/\d+$/.test(c[0])); const o = keep.map(c => c[0]); o.xs = keep.map(c => c[1]); o.y = r.y; o.page = r.page; return o; }).filter(r => r.length);
+    const out = { activities: [], warnings: [], roster: { available: [], unavailable: [], teams: { A: [], B: [], C: [] } } };
+    const up = r => r.join(' ').toUpperCase().replace(/\s+/g, ' ');
+    // Header boxes
+    const hi = rows.findIndex(r => up(r) === 'SEASON WEEK DAY DATE TIME');
+    if (hi >= 0 && rows[hi + 1]) {
+      const lab = rows[hi], val = rows[hi + 1];
+      lab.forEach((L, i) => {
+        // value under this label: same index, or nearest by position
+        let v = val.length === lab.length ? val[i] : val[val.xs.reduce((b, x, j) => Math.abs(x - lab.xs[i]) < Math.abs(val.xs[b] - lab.xs[i]) ? j : b, 0)];
+        const k = L.toUpperCase();
+        if (k === 'SEASON') out.season = v; else if (k === 'WEEK') out.week = v; else if (k === 'DAY') out.day = v;
+        else if (k === 'DATE') out.date = findDate(v) || ''; else if (k === 'TIME') out.timeRange = v;
+      });
+    }
+    const ti = rows.findIndex(r => /^TIME$/i.test(r[0]) && /ACTIVITY/i.test(r[1] || ''));
+    const di = rows.findIndex(r => /DEFENSIVE KEY TERMS/i.test(r.join(' ')));
+    const preEnd = di >= 0 ? di : ti;
+    // Labelled lists: each content line goes to the label nearest to it on the page (labels are centred).
+    const LABELS = /^(AVAILABLE|UNAVAILABLE|TEAM [ABC]|OBJECTIVE|NEWS)$/i;
+    const labels = [], lines = [];
+    rows.slice(hi >= 0 ? hi + 2 : 0, preEnd < 0 ? rows.length : preEnd).forEach(r => {
+      const li = r.findIndex(c => LABELS.test(c));
+      if (li >= 0) labels.push({ name: r[li].toUpperCase(), y: r.y, page: r.page });
+      const content = r.filter((c, i) => i !== li).join(' ');
+      if (content) lines.push({ text: content, y: r.y, page: r.page, label: li >= 0 ? r[li].toUpperCase() : null });
+    });
+    const blocks = {};
+    lines.forEach(l => {
+      let lab = l.label;
+      if (!lab) { const near = labels.filter(b => b.page === l.page).sort((a, b) => Math.abs(a.y - l.y) - Math.abs(b.y - l.y))[0]; lab = near && near.name; }
+      if (lab) (blocks[lab] = blocks[lab] || []).push(l);
+    });
+    const blockText = k => (blocks[k] || []).sort((a, b) => b.y - a.y).map(l => l.text).join(' ').replace(/(\w)- (\w)/g, '$1-$2');
+    out.roster.available = names(blockText('AVAILABLE'));
+    out.roster.unavailable = names(blockText('UNAVAILABLE'));
+    ['A', 'B', 'C'].forEach(t => { out.roster.teams[t] = names(blockText('TEAM ' + t)); });
+    out.objective = blockText('OBJECTIVE');
+    out.news = (blocks.NEWS || []).sort((a, b) => b.y - a.y).map(l => l.text).join('\n');
+    // Key terms: two columns.
+    if (di >= 0) {
+      const hdr = rows[di]; const offX = hdr.xs[hdr.findIndex(c => /OFFENSIVE/i.test(c))] ;
+      const def = [], off = [];
+      rows.slice(di + 1, ti < 0 ? rows.length : ti).forEach(r => r.forEach((c, i) => {
+        if (/OFFENSIVE KEY TERMS|DEFENSIVE KEY TERMS/i.test(c)) return;
+        (offX != null && r.xs[i] >= offX - 20 ? off : def).push(c);
+      }));
+      out.defTerms = def.join('\n'); out.offTerms = off.join('\n');
+    }
+    // Activities table. Column headings are centred, so columns come from the rows themselves:
+    // the time pieces are first, the activity starts where it starts on a time row, notes sit to the right.
+    if (ti >= 0) {
+      const TIMEBIT = /^(\d{1,2}:\d{2}\s*([AP]M)?\s*-?|\(\d{1,3}\s*MIN\))$/i;
+      let hdr = rows[ti], actLeft = null, notesLeft = null, cur = null;
+      const notesGuess = () => notesLeft != null ? notesLeft : (actLeft != null ? hdr.xs[2] - (hdr.xs[1] - actLeft) : hdr.xs[2] - 40);
+      rows.slice(ti + 1).forEach(r => {
+        if (/^TIME$/i.test(r[0]) && /ACTIVITY/i.test(r[1] || '')) { hdr = r; return; }   // next page's heading
+        const timeCells = [], rest = [];
+        r.forEach((c, i) => { (TIMEBIT.test(c) && !rest.length ? timeCells : rest).push({ c, x: r.xs[i] }); });
+        const t = timeCells.map(o => o.c).join(' ');
+        let m;
+        if ((m = t.match(/^(\d{1,2}:\d{2}\s*[AP]M)\s*-/i))) {
+          cur = { duration: null, activity: rest[0] ? rest[0].c : '', notes: rest.slice(1).map(o => o.c).join('\n'), start: m[1] };
+          if (rest[0]) actLeft = actLeft == null ? rest[0].x : Math.min(actLeft, rest[0].x);
+          if (rest[1]) notesLeft = notesLeft == null ? rest[1].x : Math.min(notesLeft, rest[1].x);
+          out.activities.push(cur);
+          return;
+        }
+        if (!cur) return;
+        if ((m = t.match(/\((\d{1,3})\s*MIN\)/i))) cur.duration = +m[1];
+        rest.forEach(o => {
+          const isNotes = actLeft == null ? false : o.x >= (actLeft + notesGuess()) / 2;
+          if (isNotes) cur.notes = [cur.notes, o.c].filter(Boolean).join('\n');
+          else cur.activity = clean(cur.activity + ' ' + o.c);
+        });
+      });
+      // Minutes from the next start when the "(N MIN)" line is missing.
+      out.activities.forEach((a, i) => {
+        if (a.duration == null) { const n = out.activities[i + 1]; if (n) { const s = toMinutes(a.start), e = toMinutes(n.start, s); if (e > s) a.duration = e - s; } }
+        if (a.duration == null) { a.duration = 10; a.guessed = true; }
+        delete a.start;
+      });
+      if (out.activities.some(a => a.guessed)) out.warnings.push('Some activities had no minutes, so they were set to 10 (highlighted).');
+    }
+    const t0 = (out.timeRange || '').match(/(\d{1,2}:\d{2}\s*[AP]M)/i);
+    if (t0) out.startTime = fmtTime(toMinutes(t0[1]));
+    if (!out.activities.length) out.warnings.push('No activities were found in this printout.');
+    out.fromBuilderPrint = true;
+    return out;
+  }
+
   // The builder's own JSON (Export JSON) passes straight through.
   function fromJson(j) {
     if (j && Array.isArray(j.activities)) {
       return { date: j.date || '', startTime: j.startTime || '', timeRange: j.timeRange || '', week: j.week || '', objective: j.objective || '',
         news: j.news || '', defTerms: j.defTerms || '', offTerms: j.offTerms || '',
         activities: j.activities.map(a => ({ duration: parseInt(a.duration) || 0, activity: String(a.activity || ''), notes: String(a.notes || '') })),
-        roster: Array.isArray(j.roster) ? j.roster : null, warnings: [] };
+        roster: Array.isArray(j.roster) ? {
+          available: j.roster.filter(p => p.available).map(p => p.name), unavailable: j.roster.filter(p => !p.available).map(p => p.name),
+          teams: { A: j.roster.filter(p => p.team === 'A').map(p => p.name), B: j.roster.filter(p => p.team === 'B').map(p => p.name), C: j.roster.filter(p => p.team === 'C').map(p => p.name) } } : null,
+        season: j.season || '', day: j.day || '', warnings: [] };
     }
     throw new Error('This JSON file isn\'t a practice plan from the builder.');
   }

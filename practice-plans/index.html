@@ -1518,6 +1518,10 @@
           <label>Defensive terms <textarea id="piDef" rows="2" class="no-disable"></textarea></label>
           <label>Offensive terms <textarea id="piOff" rows="2" class="no-disable"></textarea></label>
         </div>
+        <label id="piRosterRow" style="display:none; font-size:12px; color:var(--text, #fff); gap:8px; align-items:flex-start;">
+          <input type="checkbox" id="piRosterOn" class="no-disable" checked style="width:18px; height:18px; accent-color:var(--accent); flex:none; margin-top:1px;">
+          <span>Also set the roster: <span id="piRosterSum" style="color:var(--mute);"></span></span>
+        </label>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <strong style="font-size:13px;">Activities <span style="font-weight:400; color:var(--mute); font-size:11px;">(untick a row to leave it out; fix anything that was read wrong)</span></strong>
           <span class="pi-total" id="piTotal"></span>
@@ -3221,7 +3225,7 @@
     function writeLocalDrills(list) { try { localStorage.setItem('mbb_custom_drills', JSON.stringify(list)); } catch (e) {} }
     async function fetchSharedDrills() {
       const r = await fetch('/.netlify/functions/get-content?key=' + DRILL_BANK_KEY + '&t=' + Date.now(), { cache: 'no-store' });
-      if (r.status === 404) return [];
+      if (r.status === 404) { const a = []; a.__missing = true; return a; }
       if (!r.ok) throw new Error('server ' + r.status);
       const j = await r.json();
       const c = typeof j.content === 'string' ? JSON.parse(j.content || '[]') : j.content;
@@ -3237,6 +3241,7 @@
       try {
         const shared = await fetchSharedDrills();
         const have = new Set(shared.map(drillKey));
+        if (shared.__missing && isCoachOrAdminPP()) { try { await saveSharedDrills([]); } catch (e) {} }
         const localOnly = readLocalDrills().filter(d => d && d.name && !have.has(drillKey(d)) && !DRILL_BANK.some(b => drillKey(b) === drillKey(d)));
         if (localOnly.length && isCoachOrAdminPP()) await saveSharedDrills(shared.concat(localOnly.map(d => Object.assign({}, d, { custom: true }))));
         else writeLocalDrills(shared);
@@ -3634,6 +3639,11 @@
       set('piDate', plan.date); set('piStart', plan.startTime); set('piRange', plan.timeRange); set('piWeek', plan.week);
       set('piObjective', plan.objective); set('piNews', plan.news); set('piDef', plan.defTerms); set('piOff', plan.offTerms);
       document.getElementById('piWarn').innerHTML = (plan.warnings || []).map(w => `<div class="pi-warn">${escapeHtmlPI(w)}</div>`).join('');
+      const R = plan.roster, hasRoster = R && (R.available.length || R.unavailable.length);
+      document.getElementById('piRosterRow').style.display = hasRoster ? 'flex' : 'none';
+      if (hasRoster) document.getElementById('piRosterSum').textContent =
+        `${R.available.length} available, ${R.unavailable.length} out` + (R.unavailable.length ? ` (${R.unavailable.join(', ')})` : '') +
+        ` · Team A ${R.teams.A.length}, B ${R.teams.B.length}, C ${R.teams.C.length}`;
       piRenderRows();
       document.getElementById('piStep1').style.display = 'none';
       document.getElementById('piStep2').style.display = 'flex';
@@ -3679,6 +3689,9 @@
         currentPlan.news = v('piNews') || currentPlan.news;
         currentPlan.defTerms = v('piDef') || currentPlan.defTerms;
         currentPlan.offTerms = v('piOff') || currentPlan.offTerms;
+        if (piPlan.season) currentPlan.season = piPlan.season;
+        const R = piPlan.roster;
+        if (R && document.getElementById('piRosterOn').checked && (R.available.length || R.unavailable.length)) piApplyRoster(R);
       } else {
         currentPlan.activities = currentPlan.activities.concat(acts);
       }
@@ -3686,6 +3699,23 @@
       saveStateHistory();
       closePlanImport();
       showToast(mode === 'replace' ? `📥 Plan loaded: ${acts.length} activities` : `📥 Added ${acts.length} activities`);
+    }
+    // Who's available and the A/B/C teams from an uploaded plan. Names match the roster (first + last name,
+    // case and accents ignored); a name the roster doesn't have is added as a custom player.
+    function piApplyRoster(R) {
+      const norm = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+      const teamOf = {};
+      ['A', 'B', 'C'].forEach(t => R.teams[t].forEach(n => { teamOf[norm(n)] = t; }));
+      const find = n => currentPlan.roster.find(p => norm(p.name) === norm(n)) ||
+        currentPlan.roster.find(p => norm(p.name).split(' ').pop() === norm(n).split(' ').pop() && norm(p.name)[0] === norm(n)[0]);
+      const set = (n, available) => {
+        let p = find(n);
+        if (!p) { p = { name: n, available, team: 'none', custom: true }; currentPlan.roster.push(p); }
+        p.available = available;
+        p.team = available ? (teamOf[norm(n)] || 'none') : 'none';
+      };
+      R.available.forEach(n => set(n, true));
+      R.unavailable.forEach(n => set(n, false));
     }
     (function wirePlanImport() {
       const drop = document.getElementById('piDrop');

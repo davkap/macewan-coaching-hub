@@ -390,6 +390,19 @@ GitHub to update that content.
 
 - `.skill/SKILL.md` is the "Griffin" assistant-coach spec for basketball work (scouts,
   practice plans). Follow it for basketball content.
+- Practice Plan Builder (`practice-plans/index.html`), Dec 2026: "📥 Upload a plan" reads a plan written elsewhere
+  (Word .docx, PDF with text, Excel/Sheets/CSV, text, pasted text, or the builder's own JSON) with
+  `practice-plans/plan-import.js` (`GriffinPlanImport`, rules only; pdf.js / mammoth / SheetJS load from cdnjs only
+  for those file types). It finds the date, start time, objective, news, D/O terms and one activity per line or table
+  row (minutes from a "Min" column, "10 min …", "… (10 mins)", or the gap between start times; a closing "5:25 End" is
+  the finish time). The builder's own printout (Print Plan → PDF) has its own reader (`parseBuilderPrint`: header boxes, centred
+  roster/team labels matched by position, two key-term columns, 3-line times) and also sets the roster (available / out /
+  teams A-C, "Also set the roster" tick box). The coach checks and fixes rows in a preview, then "Fill the builder" (replaces activities and the
+  header; roster kept; Ctrl+Z undoes) or "Add to the end". Photos/scans can't be read.
+- The builder's Drill Bank is shared by the staff (Blobs key `practice_drill_bank` through save-content/get-content;
+  localStorage `mbb_custom_drills` is only an offline copy; drills saved on one device before Dec 2026 were added once).
+  ⭐ on any activity row fills the Add Drill form from it (Objective / Coaching Points / Video lines are split back out).
+  The Animated Drill Bank (`drills.html`, Google Sheet) is a separate thing.
 - The one-off `inspect_*` / `scrape_*` / `test_*` / `check_*` helpers from the original build were
   removed in Oct 2026 (they're still in git history). `scripts/build_practice_plans.js` rebuilds
   `practice-plans/list.json` from `practice-plans/plans/*.json`.

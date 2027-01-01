@@ -19,9 +19,10 @@ const HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store
 const reply = (statusCode, body) => ({ statusCode, headers: HEADERS, body: JSON.stringify(body) });
 const slugOk = s => /^[a-z0-9-]{2,60}$/.test(String(s || ''));
 
-// Strong consistency: each upload reads the index right after the previous one wrote it
-// (Nov 2026: with the default eventual consistency, back-to-back uploads lost index entries).
-function store() { try { return getStore({ name: 'synergy', consistency: 'strong' }); } catch (e) { return null; } }
+// The plain store, exactly as before Nov 23. (Nov 30 2026: a "strong consistency" store made
+// every read on the live site fail and every Synergy panel came back empty; don't use it.)
+// Upload teams a few seconds apart; if the index ever misses one, POST { action: 'reindex' }.
+function store() { try { return getStore('synergy'); } catch (e) { return null; } }
 async function get(key) {
   const s = store();
   try { if (s) { const v = await s.get(key); return v ? JSON.parse(v) : null; } } catch (e) {}
